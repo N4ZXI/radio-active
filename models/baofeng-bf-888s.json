@@ -1,0 +1,31 @@
+{
+  "format": "radio-active-model",
+  "version": 1,
+  "id": "baofeng-bf-888s",
+  "brand": "Baofeng",
+  "name": "Baofeng BF-888S",
+  "variant": "BF-888S family",
+  "status": "ready",
+  "driver": "chirp",
+  "chirp_driver": "Baofeng_BF-888",
+  "match": {
+    "ident_hex": "",
+    "usb_vid": "",
+    "usb_pid": "",
+    "usb_note": "Most programming cables use a CH340 (1a86:7523), PL2303 (067b:2303) or CP2102 (10c4:ea60) USB serial chip. That identifies the cable chip, not the radio model, so no USB ID is set for this reference entry."
+  },
+  "memory": null,
+  "protocol_notes": "Baofeng BF-888S serial programming protocol. Needs a driver and verification of the exact model and firmware.",
+  "driver_status": "integrated",
+  "driver_sources": [
+    {
+      "project": "CHIRP",
+      "url": "https://chirpmyradio.com/projects/chirp/wiki/Supported_Radios",
+      "file": "Baofeng_BF-888 (installed CHIRP package)",
+      "license": "GPL-3.0",
+      "note": "Loaded locally from the installed CHIRP package."
+    }
+  ],
+  "driver_note": "",
+  "notes": "Ready model. Detection probes this model with its installed CHIRP clone driver. Read and write use the same CHIRP driver. No internet is used."
+}

@@ -1,0 +1,37 @@
+{
+  "format": "radio-active-model",
+  "version": 1,
+  "id": "radioddity-rd-5r",
+  "brand": "Radioddity",
+  "name": "Radioddity RD-5R",
+  "variant": "DMR handheld",
+  "status": "reference",
+  "driver": "reference",
+  "match": {
+    "ident_hex": "",
+    "usb_vid": "",
+    "usb_pid": "",
+    "usb_note": "Most programming cables use a CH340 (1a86:7523), PL2303 (067b:2303) or CP2102 (10c4:ea60) USB serial chip. That identifies the cable chip, not the radio model, so no USB ID is set for this reference entry."
+  },
+  "memory": null,
+  "protocol_notes": "Vendor DMR programming protocol and codeplug format. Needs a dedicated driver; not a simple serial clone.",
+  "driver_status": "open_source_available",
+  "driver_sources": [
+    {
+      "project": "dmrconfig",
+      "url": "https://github.com/OpenRTX/dmrconfig",
+      "file": "rd5r.c",
+      "license": "BSD-3-Clause",
+      "note": ""
+    },
+    {
+      "project": "qdmr",
+      "url": "https://github.com/hmatuschek/qdmr",
+      "file": "",
+      "license": "GPL-3.0",
+      "note": ""
+    }
+  ],
+  "driver_note": "",
+  "notes": "Local reference entry only. Detection lists this model, but read and write stay disabled until a protocol driver is installed and tested."
+}

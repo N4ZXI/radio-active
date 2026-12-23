@@ -1,0 +1,22 @@
+{
+  "format": "radio-active-model",
+  "version": 1,
+  "id": "stryker-sr-94hpc",
+  "brand": "Stryker",
+  "name": "Stryker SR-94HPC",
+  "variant": "10-meter radio (Apollo II platform)",
+  "status": "reference",
+  "driver": "reference",
+  "match": {
+    "ident_hex": "",
+    "usb_vid": "",
+    "usb_pid": "",
+    "usb_note": "Most programming cables use a CH340 (1a86:7523), PL2303 (067b:2303) or CP2102 (10c4:ea60) USB serial chip. That identifies the cable chip, not the radio model, so no USB ID is set for this reference entry."
+  },
+  "memory": null,
+  "protocol_notes": "Vendor Windows CPS protocol for the Stryker SR-94HPC (Apollo II platform). Needs a dedicated driver.",
+  "driver_status": "no_public_driver_found",
+  "driver_sources": [],
+  "driver_note": "Stryker provides only a Windows CPS (SR_94_Setup_1.00.exe); its main board is the Apollo II platform (APOLLOIIPCB1).",
+  "notes": "Local reference entry only. Detection lists this model, but read and write stay disabled until a protocol driver is installed and tested."
+}

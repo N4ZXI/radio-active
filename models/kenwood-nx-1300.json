@@ -1,0 +1,22 @@
+{
+  "format": "radio-active-model",
+  "version": 1,
+  "id": "kenwood-nx-1300",
+  "brand": "Kenwood",
+  "name": "Kenwood NX-1300",
+  "variant": "NEXEDGE handheld",
+  "status": "reference",
+  "driver": "reference",
+  "match": {
+    "ident_hex": "",
+    "usb_vid": "",
+    "usb_pid": "",
+    "usb_note": "Most programming cables use a CH340 (1a86:7523), PL2303 (067b:2303) or CP2102 (10c4:ea60) USB serial chip. That identifies the cable chip, not the radio model, so no USB ID is set for this reference entry."
+  },
+  "memory": null,
+  "protocol_notes": "Kenwood NEXEDGE CPS/programming protocol. Needs a dedicated driver; not a simple serial clone.",
+  "driver_status": "no_public_driver_found",
+  "driver_sources": [],
+  "driver_note": "CHIRP lists NX-800 but not NX-1300; vendor KPG software may be required.",
+  "notes": "Local reference entry only. Detection lists this model, but read and write stay disabled until a protocol driver is installed and tested."
+}

@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Radio-Active</title>
+  <link rel="stylesheet" href="/static/styles.css?v=5">
+</head>
+<body class="splash-mode">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <rect x="10" y="9" width="12" height="17" rx="2.5"></rect>
+          <path d="M13 9V7.5A1.5 1.5 0 0 1 14.5 6h3A1.5 1.5 0 0 1 19 7.5V9"></path>
+          <path d="M13.5 14h5M13.5 17.5h5"></path>
+          <circle cx="16" cy="22" r="1.2" fill="currentColor" stroke="none"></circle>
+          <path d="M7 6.5a11 11 0 0 0 0 9M25 6.5a11 11 0 0 1 0 9" opacity=".55"></path>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>Radio-Active</h1>
+        <p>Linux workbench for programmable radios</p>
+      </div>
+      <div id="headerRadio" class="header-radio" hidden title="Detected radio">
+        <span class="header-radio-dot" aria-hidden="true"></span>
+        <span id="headerRadioText"></span>
+      </div>
+    </div>
+
+    <nav id="mainTabs" class="tabs" aria-label="Main sections" hidden>
+      <button class="tab active" data-tab="channels" role="tab" aria-selected="true">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="3.5" width="15" height="13" rx="2"></rect><path d="M2.5 7.5h15M2.5 11h15M7 3.5v13"></path></svg>
+        Channels
+      </button>
+      <button class="tab" data-tab="settings" role="tab" aria-selected="false">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 5h8M15 5h2M3 10h2M9 10h8M3 15h6M13 15h4"></path><circle cx="13" cy="5" r="1.8"></circle><circle cx="7" cy="10" r="1.8"></circle><circle cx="11" cy="15" r="1.8"></circle></svg>
+        Settings
+      </button>
+      <button class="tab" data-tab="fm" role="tab" aria-selected="false">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="6.5" width="15" height="10" rx="2"></rect><path d="M6 6.5l7-4M6.5 11.5h5M6.5 14h3"></path><circle cx="14" cy="11.5" r="1.7"></circle></svg>
+        FM Radio
+      </button>
+      <button class="tab" data-tab="coverage" role="tab" aria-selected="false">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 15V9M7 15V5M11 15V8M15 15V6M17.5 15V4"></path><path d="M2 15.5h16"></path></svg>
+        Coverage
+      </button>
+    </nav>
+
+    <div id="topActions" class="top-actions" hidden>
+      <button id="homeBtn" class="btn btn-header btn-home" type="button" title="Home: detect a radio or load a file" aria-label="Home">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L10 3.5l7 6"></path><path d="M5 8.5V16h10V8.5"></path><path d="M8.5 16v-4h3v4"></path></svg>
+      </button>
+      <span id="dirtyBadge" class="dirty-badge" hidden><span class="dot"></span>Unsaved edits</span>
+      <button id="readBtn" class="btn btn-header" type="button" title="Detect the radio and read it again">
+        <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M10 3v8M10 11l-3-3M10 11l3-3"></path><path d="M4 13.5V15a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-1.5"></path></svg>
+        <span>Read from Radio</span>
+      </button>
+      <button id="writeBtn" class="btn btn-primary" type="button" disabled title="Write the edited configuration and verify it by reading the radio back">
+        <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"></path></svg>
+        <span>Write &amp; Verify</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="statusbar">
+    <div id="connPill" class="conn-pill offline">
+      <span class="conn-dot"></span>
+      <span id="connText">Not connected</span>
+    </div>
+    <div id="statusMessage" class="status-message">Starting the programmer…</div>
+  </div>
+
+  <main class="main">
+    <div id="banner" class="banner" hidden role="status"></div>
+
+    <!-- ============================== SPLASH ============================== -->
+    <section id="splashScreen" class="splash-screen" aria-labelledby="splashTitle">
+      <div class="splash-card">
+        <div class="splash-hero">
+          <div class="splash-logo" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <rect x="10" y="9" width="12" height="17" rx="2.5"></rect>
+              <path d="M13 9V7.5A1.5 1.5 0 0 1 14.5 6h3A1.5 1.5 0 0 1 19 7.5V9"></path>
+              <path d="M13.5 14h5M13.5 17.5h5"></path>
+              <circle cx="16" cy="22" r="1.2" fill="currentColor" stroke="none"></circle>
+              <path d="M7 6.5a11 11 0 0 0 0 9M25 6.5a11 11 0 0 1 0 9" opacity=".55"></path>
+            </svg>
+          </div>
+          <div>
+            <div class="splash-kicker-row">
+              <div class="card-kicker">LINUX RADIO WORKBENCH</div>
+              <span id="appVersion" class="splash-version" hidden></span>
+            </div>
+            <h2 id="splashTitle">Radio-Active</h2>
+            <p>Read, edit, save and clone configurations for programmable radios. Nothing is read from the radio until you choose.</p>
+          </div>
+        </div>
+
+        <div id="splashDetect" class="splash-detect">
+          <div class="splash-detect-icon" id="splashDetectIcon">…</div>
+          <div class="splash-detect-copy">
+            <div class="card-kicker">CONNECTED RADIO</div>
+            <strong id="splashDetectTitle">Looking for a radio…</strong>
+            <p id="splashDetectText">Checking USB serial ports. No memory is read automatically.</p>
+          </div>
+          <button id="splashDetectBtn" class="btn btn-soft" type="button">Detect Radio</button>
+        </div>
+        <div id="splashPorts" class="splash-ports" hidden></div>
+
+        <div class="splash-picker">
+          <div class="splash-picker-field">
+            <label for="splashBrandSelect">Manufacturer</label>
+            <select id="splashBrandSelect" disabled></select>
+          </div>
+          <div class="splash-picker-field">
+            <label for="splashModelSelect">Model</label>
+            <select id="splashModelSelect" disabled></select>
+          </div>
+          <p id="splashModelHint" class="splash-picker-hint">Auto-detect tries installed drivers. Pick a brand and model to select a specific radio.</p>
+        </div>
+
+        <div class="splash-actions">
+          <button id="splashReadBtn" class="btn btn-primary splash-action" type="button" disabled>
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M10 3v8M10 11l-3-3M10 11l3-3"></path><path d="M4 13.5V15a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-1.5"></path></svg>
+            Read Radio
+          </button>
+          <button id="splashLoadConfigBtn" class="btn btn-soft splash-action" type="button">
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h3l1.5 2h6.5A1.5 1.5 0 0 1 17 8.5v6A1.5 1.5 0 0 1 15.5 16h-11A1.5 1.5 0 0 1 3 14.5z"></path></svg>
+            Load Radio Configuration…
+          </button>
+          <button id="splashLoadLayoutBtn" class="btn btn-soft splash-action" type="button">
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5h14M3 10h14M3 14.5h14"></path><path d="M7 3.5v4M13 8v4M8 12.5v4"></path></svg>
+            Load Channel Layout…
+          </button>
+        </div>
+
+        <div class="splash-models">
+          <div class="splash-models-copy">
+            <strong>Local radio models</strong>
+            <span id="splashModelsText">Detection is offline and checks local model files first.</span>
+          </div>
+          <div class="splash-models-actions">
+            <button id="splashLoadModelBtn" class="btn btn-sm btn-soft" type="button" title="Load a local radio model JSON file into models/">Load Model File…</button>
+            <button id="splashTemplateBtn" class="btn btn-sm btn-soft" type="button" title="Download a model template with the connected USB device details">Save Model Template</button>
+          </div>
+          <input id="modelFileInput" type="file" accept=".json,application/json" hidden>
+        </div>
+
+        <div class="splash-notes">
+          <div><strong>Radio configuration</strong><span>Complete file for this radio: channels, all settings, VFOs and FM presets. It only writes to the same radio type.</span></div>
+          <div><strong>Channel layout</strong><span>Portable channel list. The app converts it to fit the detected radio: bands, TX limits, power, mode and name length.</span></div>
+        </div>
+        <p class="splash-hint">In the workspace, use <strong>Save Config</strong> or <strong>Save Layout</strong> on the Channels tab to save files. Click <strong>Home</strong> at any time to detect another radio.</p>
+      </div>
+    </section>
+
+    <!-- ============================== CHANNELS ============================== -->
+    <section id="tab-channels" class="tab-panel active" role="tabpanel">
+      <div class="page-head">
+        <div>
+          <h2>Channel Spreadsheet</h2>
+          <p>Every slot on the radio is listed. Edit cells directly, select rows with the checkboxes, and use Shift-click for a range.</p>
+        </div>
+        <div class="stat-chips">
+          <div class="stat-chip"><strong id="statActive">—</strong><span>active channels</span></div>
+          <div class="stat-chip"><strong id="statEmpty">—</strong><span>empty slots</span></div>
+          <div class="stat-chip"><strong id="statSelected">0</strong><span>selected</span></div>
+          <div class="stat-chip"><strong id="statSlots">—</strong><span>total slots</span></div>
+        </div>
+      </div>
+
+      <div id="channelEmptyState" class="panel empty-state">
+        <div class="empty-icon">📻</div>
+        <h3 id="emptyStateTitle">Reading the radio…</h3>
+        <p id="emptyStateText">Detecting the connected TIDRADIO H3 and loading its channel memory.</p>
+        <button id="emptyRetryBtn" class="btn btn-primary" type="button" hidden>Try Again</button>
+      </div>
+
+      <div id="channelsWorkspace" hidden>
+        <div class="panel channels-panel">
+          <div class="toolbar">
+            <div class="menu-wrap">
+              <button id="insertBtn" class="btn btn-dark" type="button" aria-haspopup="true" aria-expanded="false">
+                <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 4.5v11M4.5 10h11"></path></svg>
+                Insert Frequencies
+                <svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5.5 8l4.5 4.5L14.5 8"></path></svg>
+              </button>
+              <div id="insertMenu" class="menu" role="menu" hidden>
+                <div class="menu-label">Frequency libraries</div>
+                <button type="button" data-insert="gmrs" role="menuitem"><span class="menu-icon">GM</span><span><strong>GMRS</strong><small>22 simplex + 8 repeater channels</small></span></button>
+                <button type="button" data-insert="gmrs_plus" role="menuitem"><span class="menu-icon">G+</span><span><strong>GMRS+</strong><small>30 simplex + 8 repeater channels (adds 23–30)</small></span></button>
+                <button type="button" data-insert="murs" role="menuitem"><span class="menu-icon">MU</span><span><strong>MURS</strong><small>5 VHF business channels</small></span></button>
+                <button type="button" data-insert="ham_simplex" role="menuitem"><span class="menu-icon">HA</span><span><strong>Ham Simplex</strong><small>Common 10 m to 70 cm FM frequencies</small></span></button>
+                <button type="button" data-insert="weather" role="menuitem"><span class="menu-icon">WX</span><span><strong>NOAA Weather</strong><small>7 weather broadcast channels, RX only</small></span></button>
+                <div class="menu-sep"></div>
+                <div class="menu-label">Near your ZIP code</div>
+                <button type="button" data-insert="local_air" role="menuitem"><span class="menu-icon air">✈</span><span><strong>Local Air Frequencies</strong><small>Nearest airports: tower, ATIS, ground, approach</small></span></button>
+                <button type="button" data-insert="local_fm" role="menuitem"><span class="menu-icon fm">FM</span><span><strong>Local FM Stations</strong><small>Fill the FM Radio preset tab from your ZIP</small></span></button>
+              </div>
+            </div>
+
+            <div class="toolbar-group">
+              <button id="deleteSelBtn" class="btn btn-soft" type="button" disabled title="Erase the data in the selected channel slots">Clear</button>
+              <button id="exportCsvBtn" class="btn btn-soft" type="button" title="Download the channel list as a CSV spreadsheet">Export CSV</button>
+              <button id="saveConfigBtn" class="btn btn-soft" type="button" title="Save a complete radio configuration: channels, all settings, VFOs and FM presets">Save Config</button>
+              <button id="saveLayoutBtn" class="btn btn-soft" type="button" title="Save only the channels as a portable layout for another radio">Save Layout</button>
+            </div>
+
+            <div class="toolbar-spacer"></div>
+
+            <label class="searchbox" for="searchInput">
+              <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8.5" cy="8.5" r="5"></circle><path d="M12.5 12.5L17 17" stroke-linecap="round"></path></svg>
+              <input id="searchInput" type="search" placeholder="Search name, frequency or tone…" autocomplete="off" spellcheck="false">
+            </label>
+          </div>
+
+          <div class="toolbar-sub">
+            <div class="select-links">
+              <span>Select:</span>
+              <button type="button" data-select="all">All shown</button>
+              <button type="button" data-select="active">Active</button>
+              <button type="button" data-select="empty">Empty</button>
+              <button type="button" data-select="none">None</button>
+            </div>
+            <div class="zip-inline">
+              <label for="zipInputCh">Your ZIP code</label>
+              <input id="zipInputCh" type="text" inputmode="numeric" maxlength="5" placeholder="10001" autocomplete="postal-code">
+              <span class="zip-note">used by Local Air &amp; Local FM</span>
+            </div>
+          </div>
+
+          <div id="bulkBar" class="bulk-bar" hidden>
+            <div class="bulk-head">
+              <div><strong>Bulk edit</strong> <span id="bulkCount" class="bulk-count">0 selected</span></div>
+              <span class="bulk-tip">Choose values, then apply. “Keep” leaves that field unchanged.</span>
+            </div>
+            <div class="bulk-row row-actions" role="group" aria-label="Row actions for selected channels">
+              <span class="row-actions-label">Selected rows</span>
+              <button id="rowInsertBtn" class="btn btn-sm btn-soft" type="button" disabled title="Insert one blank slot after each selected row">Insert Blank</button>
+              <button id="rowCopyBtn" class="btn btn-sm btn-soft" type="button" disabled title="Copy each selected row and put the copy directly below it">Copy</button>
+              <button id="rowDeleteBtn" class="btn btn-sm btn-danger" type="button" disabled title="Delete the selected rows and move all rows below up to close the gap">Delete</button>
+              <span class="row-actions-sep" aria-hidden="true"></span>
+              <button id="rowMoveUpBtn" class="btn btn-sm btn-soft" type="button" disabled title="Move the selected rows up one slot">Move Up</button>
+              <button id="rowMoveDownBtn" class="btn btn-sm btn-soft" type="button" disabled title="Move the selected rows down one slot">Move Down</button>
+            </div>
+            <div class="bulk-row">
+              <label>TX tone (PL / DCS)
+                <select id="bulkToneTx" class="bulk-tone-select"></select>
+              </label>
+              <label>RX tone (PL / DCS)
+                <select id="bulkToneRx" class="bulk-tone-select"></select>
+              </label>
+              <button id="applyTonesBtn" class="btn btn-sm btn-primary-soft" type="button">Apply Tones</button>
+              <button id="applyTonesBothBtn" class="btn btn-sm btn-soft" type="button" title="Copy the TX tone choice to RX and apply both to the selected rows">Apply TX Tone to Both</button>
+            </div>
+            <div class="bulk-row">
+              <label>Power
+                <select id="bulkPower">
+                  <option value="__keep__">Keep</option>
+                  <option value="Low">Low</option>
+                  <option value="High">High</option>
+                </select>
+              </label>
+              <label>Mode
+                <select id="bulkMode">
+                  <option value="__keep__">Keep</option>
+                  <option value="FM">FM (wide)</option>
+                  <option value="NFM">NFM (narrow)</option>
+                  <option value="AM">AM (airband)</option>
+                </select>
+              </label>
+              <label>Scan
+                <select id="bulkSkip">
+                  <option value="__keep__">Keep</option>
+                  <option value="0">Scan (include)</option>
+                  <option value="1">Skip</option>
+                </select>
+              </label>
+              <label>PTT ID
+                <select id="bulkPttid">
+                  <option value="__keep__">Keep</option>
+                  <option value="Off">Off</option>
+                  <option value="BOT">BOT</option>
+                  <option value="EOT">EOT</option>
+                  <option value="BOTH">BOTH</option>
+                </select>
+              </label>
+              <label>Busy Lock
+                <select id="bulkBusy">
+                  <option value="__keep__">Keep</option>
+                  <option value="0">Off</option>
+                  <option value="1">On</option>
+                </select>
+              </label>
+              <label>Freq Hop
+                <select id="bulkFreqhop">
+                  <option value="__keep__">Keep</option>
+                  <option value="0">Off</option>
+                  <option value="1">On</option>
+                </select>
+              </label>
+              <button id="applyBulkBtn" class="btn btn-sm btn-primary-soft" type="button">Apply to Selected</button>
+            </div>
+          </div>
+
+          <div class="table-wrap channel-table-wrap">
+            <table id="channelTable" class="grid-table">
+              <thead>
+                <tr>
+                  <th class="col-check"><input id="selectAllVisible" type="checkbox" aria-label="Select all visible rows" title="Select all visible rows"></th>
+                  <th class="col-slot"><button type="button" class="sort-btn" data-sort="slot">Slot <span class="sort-arrow"></span></button></th>
+                  <th><button type="button" class="sort-btn" data-sort="rx_mhz">RX MHz <span class="sort-arrow"></span></button></th>
+                  <th><button type="button" class="sort-btn" data-sort="tx_mhz">TX MHz <span class="sort-arrow"></span></button></th>
+                  <th><button type="button" class="sort-btn" data-sort="name">Name <span class="sort-arrow"></span></button></th>
+                  <th><button type="button" class="sort-btn" data-sort="tx_tone">TX Tone <span class="sort-arrow"></span></button></th>
+                  <th><button type="button" class="sort-btn" data-sort="rx_tone">RX Tone <span class="sort-arrow"></span></button></th>
+                  <th><button type="button" class="sort-btn" data-sort="mode">Mode <span class="sort-arrow"></span></button></th>
+                  <th><button type="button" class="sort-btn" data-sort="power">Power <span class="sort-arrow"></span></button></th>
+                  <th class="col-center"><button type="button" class="sort-btn" data-sort="skip">Skip <span class="sort-arrow"></span></button></th>
+                  <th><button type="button" class="sort-btn" data-sort="pttid">PTT ID <span class="sort-arrow"></span></button></th>
+                  <th class="col-center" title="Busy Channel Lockout"><button type="button" class="sort-btn" data-sort="bcl">BL <span class="sort-arrow"></span></button></th>
+                  <th class="col-center" title="Frequency Hop"><button type="button" class="sort-btn" data-sort="freqhop">FH <span class="sort-arrow"></span></button></th>
+                </tr>
+              </thead>
+              <tbody id="channelBody"></tbody>
+            </table>
+            <div id="noRowsMessage" class="no-rows" hidden>No channels match the current search.</div>
+          </div>
+          <div class="table-footer">
+            <span id="tableFooterText">—</span>
+            <span class="table-legend"><span class="legend-dot empty"></span>Empty slot <span class="legend-dot invalid"></span>Needs attention</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== SETTINGS ============================== -->
+    <section id="tab-settings" class="tab-panel" role="tabpanel">
+      <div class="page-head">
+        <div>
+          <h2>Radio Settings</h2>
+          <p>Every setting below is decoded from the radio’s memory. Changes stay in this app until you click <strong>Write &amp; Verify</strong>.</p>
+        </div>
+        <div class="stat-chips">
+          <div class="stat-chip"><strong id="settingsCount">—</strong><span>editable settings</span></div>
+          <div class="stat-chip"><strong id="settingsGroupCount">—</strong><span>groups</span></div>
+        </div>
+      </div>
+      <div id="settingsWorkspace" class="settings-layout" hidden>
+        <aside id="settingsNav" class="settings-nav" aria-label="Setting groups"></aside>
+        <div id="settingsContent" class="settings-content"></div>
+      </div>
+      <div id="settingsEmptyState" class="panel empty-state">
+        <div class="empty-icon">⚙️</div>
+        <h3>Read the radio to see its settings</h3>
+        <p>Settings appear here after a successful read.</p>
+      </div>
+    </section>
+
+    <!-- ============================== FM RADIO ============================== -->
+    <section id="tab-fm" class="tab-panel" role="tabpanel">
+      <div class="page-head">
+        <div>
+          <h2>Broadcast FM Radio</h2>
+          <p>The TD-H3 broadcast receiver is receive-only. Program its local presets from a ZIP code, or edit each slot by hand.</p>
+        </div>
+        <div class="stat-chips">
+          <div class="stat-chip"><strong id="fmStatSlots">—</strong><span>preset slots</span></div>
+          <div class="stat-chip"><strong id="fmStatFilled">—</strong><span>filled presets</span></div>
+        </div>
+      </div>
+      <div id="fmWorkspace" hidden>
+        <div class="fm-top-grid">
+          <div class="panel fm-fill-card">
+            <div class="card-kicker">LOCAL STATION FILL</div>
+            <h3>Find local FM stations by ZIP code</h3>
+            <p id="fmFillDescription">Uses the FCC FM Query to find licensed stations near your ZIP code, nearest first, then fills the preset slots with unique frequencies.</p>
+            <div class="inline-form">
+              <label for="zipInputFm">ZIP code</label>
+              <input id="zipInputFm" type="text" inputmode="numeric" maxlength="5" placeholder="e.g. 10001" autocomplete="postal-code">
+              <button id="fmLocalBtn" class="btn btn-primary" type="button">
+                <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 3v8M10 11l-3-3M10 11l3-3"></path><path d="M4 13.5V15a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-1.5"></path></svg>
+                <span id="fmLocalBtnLabel">Find &amp; Fill Local Stations</span>
+              </button>
+            </div>
+            <div class="fm-quick-actions">
+              <button id="fmQ105Btn" class="btn btn-soft btn-sm" type="button">Use 104.7 Q105</button>
+              <button id="fmClearBtn" class="btn btn-soft btn-sm" type="button">Clear All Presets</button>
+            </div>
+            <p id="fmLookupInfo" class="fm-info">Enter a ZIP code and click the button. Nothing is written until you click Write &amp; Verify.</p>
+          </div>
+          <div class="panel fm-note-card">
+            <div class="card-kicker">HOW PRESETS WORK</div>
+            <h3 id="fmNoteTitle">25 preset slots</h3>
+            <p id="fmNoteText">The radio stores only a frequency in each FM preset slot. Station call signs and cities are shown here for reference from the FCC lookup; they are not written to the radio.</p>
+            <div class="fm-tip">
+              <strong>One-slot radios:</strong> when a radio reports only one FM preset slot, this app presets it to <strong>104.7 MHz (Q105)</strong> instead of filling from ZIP.
+            </div>
+            <div id="fmSettingsLinks" class="fm-settings-list"></div>
+          </div>
+        </div>
+        <div class="panel fm-table-panel">
+          <div class="table-wrap fm-table-wrap">
+            <table class="grid-table fm-table">
+              <thead>
+                <tr>
+                  <th class="col-slot">Preset</th>
+                  <th>Frequency (MHz)</th>
+                  <th>Station from lookup</th>
+                  <th>Location</th>
+                  <th>Distance</th>
+                  <th class="col-center">Clear</th>
+                </tr>
+              </thead>
+              <tbody id="fmBody"></tbody>
+            </table>
+          </div>
+          <div class="table-footer">
+            <span id="fmFooterText">—</span>
+            <span class="table-legend">Blank frequency = preset slot not used</span>
+          </div>
+        </div>
+      </div>
+      <div id="fmEmptyState" class="panel empty-state">
+        <div class="empty-icon">📡</div>
+        <h3>Read the radio to see its FM presets</h3>
+        <p>FM preset slots and receiver settings appear after a successful read.</p>
+      </div>
+    </section>
+
+    <!-- ============================== COVERAGE ============================== -->
+    <section id="tab-coverage" class="tab-panel" role="tabpanel">
+      <div class="page-head">
+        <div>
+          <h2>Frequency Coverage</h2>
+          <p id="coverageSubtitle">Receive and transmit ranges reported for the connected radio.</p>
+        </div>
+        <div class="stat-chips" id="coverageStats"></div>
+      </div>
+      <div id="coverageEmptyState" class="panel empty-state">
+        <div class="empty-icon">📊</div>
+        <h3>Read the radio to see its coverage</h3>
+        <p>RX and TX ranges depend on the detected H3 variant and its settings.</p>
+      </div>
+      <div id="coverageWorkspace" hidden></div>
+    </section>
+  </main>
+
+  <div id="busyOverlay" class="busy-overlay" hidden>
+    <div class="busy-card">
+      <div class="spinner"></div>
+      <strong id="busyTitle">Talking to the radio…</strong>
+      <span id="busyText">Please keep the radio connected and switched on.</span>
+    </div>
+  </div>
+
+  <div id="modalBackdrop" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-head">
+        <h3 id="modalTitle">Dialog</h3>
+        <button id="modalClose" class="icon-btn" type="button" aria-label="Close dialog">×</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+      <div id="modalActions" class="modal-actions"></div>
+    </div>
+  </div>
+
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+  <datalist id="toneList"></datalist>
+  <input id="configFileInput" type="file" accept=".json,.h3cfg,application/json" hidden>
+  <input id="layoutFileInput" type="file" accept=".json,.h3cfg,application/json" hidden>
+  <script src="/static/app.js?v=5"></script>
+</body>
+</html>

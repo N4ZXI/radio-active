@@ -1,0 +1,31 @@
+{
+  "format": "radio-active-model",
+  "version": 1,
+  "id": "kenwood-tk-270g",
+  "brand": "Kenwood",
+  "name": "Kenwood TK-270G",
+  "variant": "Analog handheld",
+  "status": "ready",
+  "driver": "chirp",
+  "chirp_driver": "Kenwood_TK-270G",
+  "match": {
+    "ident_hex": "",
+    "usb_vid": "",
+    "usb_pid": "",
+    "usb_note": "Most programming cables use a CH340 (1a86:7523), PL2303 (067b:2303) or CP2102 (10c4:ea60) USB serial chip. That identifies the cable chip, not the radio model, so no USB ID is set for this reference entry."
+  },
+  "memory": null,
+  "protocol_notes": "Kenwood CPS/proprietary programming protocol. Needs a dedicated driver; not a simple serial clone.",
+  "driver_status": "integrated",
+  "driver_sources": [
+    {
+      "project": "CHIRP",
+      "url": "https://chirpmyradio.com/projects/chirp/wiki/Supported_Radios",
+      "file": "Kenwood_TK-270G (installed CHIRP package)",
+      "license": "GPL-3.0",
+      "note": "Loaded locally from the installed CHIRP package."
+    }
+  ],
+  "driver_note": "",
+  "notes": "Ready model. Detection probes this model with its installed CHIRP clone driver. Read and write use the same CHIRP driver. No internet is used."
+}

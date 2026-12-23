@@ -1,0 +1,22 @@
+{
+  "format": "radio-active-model",
+  "version": 1,
+  "id": "motorola-cp200",
+  "brand": "Motorola",
+  "name": "Motorola CP200",
+  "variant": "Analog handheld",
+  "status": "reference",
+  "driver": "reference",
+  "match": {
+    "ident_hex": "",
+    "usb_vid": "",
+    "usb_pid": "",
+    "usb_note": "Most programming cables use a CH340 (1a86:7523), PL2303 (067b:2303) or CP2102 (10c4:ea60) USB serial chip. That identifies the cable chip, not the radio model, so no USB ID is set for this reference entry."
+  },
+  "memory": null,
+  "protocol_notes": "Motorola CPS/proprietary programming protocol. Needs a dedicated driver; not a simple serial clone.",
+  "driver_status": "no_public_driver_found",
+  "driver_sources": [],
+  "driver_note": "Vendor CP/CM-series CPS exists; no public open-source stock driver verified.",
+  "notes": "Local reference entry only. Detection lists this model, but read and write stay disabled until a protocol driver is installed and tested."
+}

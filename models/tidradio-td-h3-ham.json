@@ -1,0 +1,26 @@
+{
+  "format": "radio-active-model",
+  "version": 1,
+  "id": "tidradio-td-h3-ham",
+  "brand": "TIDRADIO",
+  "name": "TIDRADIO TD-H3",
+  "variant": "HAM",
+  "driver": "td-h3",
+  "key": "h3-ham",
+  "match": {
+    "ident_hex": "503331313835ffff",
+    "usb_vid": "1a86",
+    "usb_pid": "7523"
+  },
+  "memory": {
+    "channels": 199,
+    "name_length": 8,
+    "modes": ["FM", "NFM", "AM"],
+    "fm_presets": 25,
+    "power_levels": ["Low", "High"],
+    "power_watts": {"Low": 2.0, "High": 5.0},
+    "tx220": false,
+    "ham": true
+  },
+  "notes": "Stock HAM TD-H3. Built-in fallback also exists in h3.py."
+}

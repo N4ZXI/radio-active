@@ -1,0 +1,37 @@
+{
+  "format": "radio-active-model-template",
+  "version": 1,
+  "_instructions": [
+    "Radio-Active detection is offline. It checks the local models/ folder first on every detection.",
+    "To turn this template into a model file: change format to 'radio-active-model', set a unique id, name and variant, and fill match.ident_hex with the radio's 8-byte identification (16 hex characters).",
+    "driver can be 'td-h3' (built-in TD-H3 driver), 'chirp' (a clone driver from the installed CHIRP package), or 'reference' (listing only, no read/write).",
+    "For the chirp driver, set chirp_driver to the CHIRP driver name, for example 'Baofeng_UV-5R'. key and match.ident_hex are not needed for chirp models.",
+    "For a listing without a driver yet, set status to 'reference' and driver to 'reference'. Reference files are shown in the local model list but cannot be read or written.",
+    "key must be 'h3', 'h3-gmrs' or 'h3-ham' with the td-h3 driver.",
+    "match.usb_vid and match.usb_pid are hints only. They do not identify a radio by themselves.",
+    "Load the finished file from the splash screen with Load Model File, or copy it into models/ and click Detect Again. No internet is used."
+  ],
+  "id": "my-radio-model",
+  "name": "New Radio",
+  "variant": "Variant",
+  "driver": "td-h3",
+  "chirp_driver": "",
+  "key": "h3",
+  "match": {
+    "ident_hex": "",
+    "usb_vid": "",
+    "usb_pid": ""
+  },
+  "memory": {
+    "channels": 199,
+    "name_length": 8,
+    "modes": ["FM", "NFM", "AM"],
+    "fm_presets": 25,
+    "power_levels": ["Low", "High"],
+    "power_watts": {"Low": 2.0, "High": 5.0},
+    "tx220": false
+  },
+  "notes": "",
+  "observed_device": null,
+  "observed_attempts": []
+}

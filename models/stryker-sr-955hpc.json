@@ -1,0 +1,22 @@
+{
+  "format": "radio-active-model",
+  "version": 1,
+  "id": "stryker-sr-955hpc",
+  "brand": "Stryker",
+  "name": "Stryker SR-955HPC",
+  "variant": "10-meter radio",
+  "status": "reference",
+  "driver": "reference",
+  "match": {
+    "ident_hex": "",
+    "usb_vid": "",
+    "usb_pid": "",
+    "usb_note": "Most programming cables use a CH340 (1a86:7523), PL2303 (067b:2303) or CP2102 (10c4:ea60) USB serial chip. That identifies the cable chip, not the radio model, so no USB ID is set for this reference entry."
+  },
+  "memory": null,
+  "protocol_notes": "Vendor CPS programming protocol. Needs a dedicated driver and model-specific test.",
+  "driver_status": "no_public_driver_found",
+  "driver_sources": [],
+  "driver_note": "No public stock protocol driver found; vendor CPS may be required.",
+  "notes": "Local reference entry only. Detection lists this model, but read and write stay disabled until a protocol driver is installed and tested."
+}
