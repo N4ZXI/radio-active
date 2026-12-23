@@ -1,0 +1,34 @@
+name: Publish source archive
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Add project files from the release archive
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/radio-active.zip "https://files.catbox.moe/tu7znb.zip"
+          unzip -q /tmp/radio-active.zip -d /tmp/pkg
+          cp -a /tmp/pkg/radio-active-0.1.0/. .
+          chmod +x run.sh tools/package_release.sh
+          rm -f .github/workflows/publish-source.yml
+          git config user.name "N4ZXI"
+          git config user.email "206859993+N4ZXI@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes"
+            exit 0
+          fi
+          git commit -m "Import Radio-Active 0.1.0 source"
+          git push
