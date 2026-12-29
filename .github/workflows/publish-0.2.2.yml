@@ -21,9 +21,9 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/rel
           cd /tmp/rel
-          curl -fsSL -o radio-active-0.2.2.apk https://files.catbox.moe/q4u607.apk
-          curl -fsSL -o radio-active-0.2.2.zip https://files.catbox.moe/rcg80g.zip
-          curl -fsSL -o radio-active-0.2.2.tar.gz https://files.catbox.moe/hsq7vd.gz
+          curl -fsSL -X POST -o radio-active-0.2.2.apk https://temp.sh/HoARS/radio-active-0.2.2.apk
+          curl -fsSL -X POST -o radio-active-0.2.2.zip https://temp.sh/PavFh/radio-active-0.2.2.zip
+          curl -fsSL -X POST -o radio-active-0.2.2.tar.gz https://temp.sh/Ubivs/radio-active-0.2.2.tar.gz
           printf '%s\n' 'ff9729b4b16b6205234be4ad9028003b2a824b6da21b67368b27b23f1d83e2a4  radio-active-0.2.2.apk' 'fa1f3a758faba51fe78163d574474b1b91c013f856406929aae11afe9b8e69c5  radio-active-0.2.2.zip' '069c6d983fb08d4d24a5695c19631ed1fa2367a5051eb702a69d6e671b32dddb  radio-active-0.2.2.tar.gz' > sums.txt
           sha256sum -c sums.txt
       - name: Commit source and tag
