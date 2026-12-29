@@ -1,0 +1,57 @@
+name: Publish 0.2.2
+
+on:
+  push:
+    paths:
+      - .github/workflows/publish-0.2.2.yml
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download and verify assets
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rel
+          curl -fsSL -o /tmp/rel/radio-active-0.2.2.apk https://files.catbox.moe/5e0f25.apk
+          curl -fsSL -o /tmp/rel/radio-active-0.2.2.zip https://files.catbox.moe/576xju.zip
+          curl -fsSL -o /tmp/rel/radio-active-0.2.2.tar.gz https://files.catbox.moe/6moxyc.gz
+          cd /tmp/rel
+          sha256sum -c - <<'EOF'
+803bc07a240b8920560178f759bab3fa41e0cdd11160c735c1c089bb5fd9b9da  radio-active-0.2.2.apk
+793755001c07f44cee04d7dc427c6f1ab7eae7f238b1193bc6ec0370fda1a434  radio-active-0.2.2.zip
+6ac92d1d904b1fb3178a885b52930cc6086679fd6825502436f48815c7ecf3e4  radio-active-0.2.2.tar.gz
+EOF
+      - name: Commit source and tag
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/src && mkdir -p /tmp/src
+          unzip -q /tmp/rel/radio-active-0.2.2.zip -d /tmp/src
+          (cd /tmp/src/radio-active-0.2.2 && tar cf - .) | tar xf - -C "$GITHUB_WORKSPACE"
+          cd "$GITHUB_WORKSPACE"
+          git rm -q .github/workflows/publish-0.2.2.yml
+          git add -A
+          git -c user.name='Bruce H Orand' -c user.email='206859993+N4ZXI@users.noreply.github.com' commit -q -m 'Publish Radio-Active 0.2.2 beta source' -m 'Bundle the AnyTone AT-778UV/AT-778UVII driver for Android and fix Linux CH340 cable access.' -m '🤖 Generated with Freebuff
+Co-Authored-By: Freebuff <noreply@freebuff.com>'
+          git tag -f v0.2.2
+          git push origin HEAD:refs/heads/main --force
+          git push origin refs/tags/v0.2.2 --force
+      - name: Create release and upload assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create v0.2.2 /tmp/rel/radio-active-0.2.2.apk /tmp/rel/radio-active-0.2.2.zip /tmp/rel/radio-active-0.2.2.tar.gz --repo "$GITHUB_REPOSITORY" --title 'Radio-Active 0.2.2 Beta' --latest --notes 'Radio-Active 0.2.2 beta.
+
+- Android: the APK now bundles the CHIRP core and the AnyTone AT-778UV / AT-778UVII driver (vendor/chirp), so these models can be selected and used with a CH340 cable.
+- Android: the serial bridge now supports the CHIRP driver read pattern (inWaiting/read) over USB OTG.
+- Linux: the app opens the CH340 cable correctly once the serial permission rule is installed; the Anytone CHIRP driver now reaches the radio port.
+- The cable tested on the Linux computer is a CH340 (1a86:7523). No physical Anytone radio was connected, so radio read/write on hardware is not yet verified. The Android serial path was tested with a simulated AnyTone radio.
+
+Assets: signed APK, source zip, source tar.gz.'
