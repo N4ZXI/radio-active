@@ -1,0 +1,48 @@
+name: Publish Radio-Active 0.2.0 beta build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-beta.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Import current source and publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o /tmp/radio-active-0.2.0.zip "https://files.catbox.moe/wpfcr8.zip"
+          curl -fsSL --retry 3 -o /tmp/radio-active-0.2.0.tar.gz "https://files.catbox.moe/2jubxa.gz"
+          curl -fsSL --retry 3 -o /tmp/radio-active-0.2.0.apk "https://files.catbox.moe/4vmtmg.apk"
+          echo "ac416189a70d5488141b17af4ba79c52912c743e125c6d74c56deec722af0184  /tmp/radio-active-0.2.0.zip" | sha256sum -c -
+          echo "bd57f550e837c4057728f38d2e39b3cbabc3a47fdd711cb140e6f2c3b8dd673a  /tmp/radio-active-0.2.0.tar.gz" | sha256sum -c -
+          echo "bc8f422b69c43e817f931e7feef62bbb2c55a4830c7a795f3050cd586d4e62e8  /tmp/radio-active-0.2.0.apk" | sha256sum -c -
+          rm -rf /tmp/pkg
+          mkdir -p /tmp/pkg
+          unzip -q /tmp/radio-active-0.2.0.zip -d /tmp/pkg
+          cp -a /tmp/pkg/radio-active-0.2.0/. .
+          chmod +x run.sh updater.py tools/*.sh android/gradlew
+          rm -f .github/workflows/publish-beta.yml
+          git config user.name "N4ZXI"
+          git config user.email "206859993+N4ZXI@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No source changes"
+          else
+            git commit -m "Publish Radio-Active 0.2.0 beta source" -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
+            git push origin main
+          fi
+          git tag -f v0.2.0 HEAD
+          git push --force origin refs/tags/v0.2.0
+          gh release upload v0.2.0 /tmp/radio-active-0.2.0.zip /tmp/radio-active-0.2.0.tar.gz /tmp/radio-active-0.2.0.apk --repo N4ZXI/radio-active --clobber
