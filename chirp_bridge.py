@@ -44,6 +44,15 @@ class ChirpValidationError(ChirpError):
     """The edited configuration cannot be encoded by the CHIRP driver."""
 
 
+class ChirpModelMismatch(ChirpError):
+    """The connected radio is a different model than the selected one."""
+
+    def __init__(self, message: str, actual: str = "", expected: str = ""):
+        super().__init__(message)
+        self.actual = actual
+        self.expected = expected
+
+
 class ChirpNoResponse(ChirpError):
     """The radio did not answer the CHIRP driver handshake."""
 
@@ -205,22 +214,75 @@ def _noop_status(_status) -> None:
     return None
 
 
-def _open_serial(port: str, baud: int) -> serial.Serial:
+def driver_name_for_class(cls) -> str:
+    """Return the CHIRP driver name registered for *cls*, when it is known."""
+    if _DIRECTORY is not None:
+        try:
+            name = _DIRECTORY.RADIO_TO_DRV.get(cls)
+        except Exception:
+            name = None
+        if name:
+            return str(name)
+    return ""
+
+
+def _driver_label(driver_name: str, cls) -> str:
+    vendor = str(getattr(cls, "VENDOR", "") or "").strip()
+    model = str(getattr(cls, "MODEL", "") or "").strip()
+    label = f"{vendor} {model}".strip()
+    return f"{label} ({driver_name})" if label else driver_name
+
+
+def _exit_program_mode(ser, cls) -> None:
+    """Ask the driver's module to leave programming mode, when it has one."""
+    module = sys.modules.get(getattr(cls, "__module__", ""))
+    exit_fn = getattr(module, "exit_program_mode", None)
+    if callable(exit_fn):
+        try:
+            exit_fn(ser)
+        except Exception:
+            pass
+
+
+def _open_serial(port: str, baud: int, cls=None) -> serial.Serial:
+    """Open the port with the same line settings CHIRP uses for the driver.
+
+    Some USB programming cables and radio interfaces depend on RTS/DTR or on
+    hardware flow control.  CHIRP takes these from the driver class, so the
+    port is configured before it is opened.
+    """
+    wants_rts = bool(getattr(cls, "WANTS_RTS", True)) if cls is not None else True
+    wants_dtr = bool(getattr(cls, "WANTS_DTR", True)) if cls is not None else True
+    hardware_flow = bool(getattr(cls, "HARDWARE_FLOW", False)) if cls is not None else False
+    ser = None
     try:
-        return serial.Serial(
-            port,
-            int(baud or 9600),
+        ser = serial.Serial(
+            port=None,
+            baudrate=int(baud or 9600),
             bytesize=serial.EIGHTBITS,
             parity=serial.PARITY_NONE,
             stopbits=serial.STOPBITS_ONE,
-            timeout=1.0,
+            timeout=0.25,
             write_timeout=2.0,
+            rtscts=hardware_flow,
         )
-    except serial.SerialException as exc:
+        ser.rts = wants_rts
+        ser.dtr = wants_dtr
+        ser.port = port
+        ser.open()
+        return ser
+    except (serial.SerialException, OSError, ValueError) as exc:
+        if ser is not None:
+            try:
+                ser.close()
+            except Exception:
+                pass
         if getattr(exc, "errno", None) == errno.EACCES or "Permission denied" in str(exc):
             raise ChirpPermissionError(
-                f"Permission denied opening {port}. Run: sudo chmod 666 {port} "
-                "(or add your user to the dialout group and log in again)."
+                f"Permission denied opening {port}. Run: sudo chmod 666 {port}, "
+                "or add your user to the dialout group and log in again. "
+                "For a permanent rule for any USB programming cable chip "
+                "(CH340/CH341, PL2303, CP2102, FTDI), see README.md (USB serial permission on Linux)."
             ) from exc
         raise ChirpError(f"Could not open {port}: {exc}") from exc
 
@@ -238,13 +300,63 @@ def _looks_like_no_answer(msg: str) -> bool:
     ))
 
 
+def _looks_like_model_mismatch(msg: str) -> bool:
+    low = msg.lower()
+    return any(key in low for key in (
+        "incorrect radio model", "model/version mismatch", "model mismatch",
+        "version mismatch", "wrong radio", "different radio",
+    ))
+
+
 def download_port(port: str, driver_name: str) -> bytes:
-    """Download the complete memory image from *port* with a CHIRP driver."""
+    """Download the complete memory image from *port* with a CHIRP driver.
+
+    Like CHIRP's download dialog, the driver's ``detect_from_serial()`` runs
+    before ``sync_in()``.  Some drivers need that step to put the radio into
+    programming mode (for example AnyTone_778UV sends ``PROGRAM`` there), and
+    it can detect a different variant class for the same radio family (for
+    example AnyTone_778UV_VOX).  If the radio is a different model than the
+    selected driver, the read stops with :class:`ChirpModelMismatch` so the
+    caller can select the matching model.
+    """
     cls = driver_class(driver_name)
     baud = int(getattr(cls, "BAUD_RATE", 9600) or 9600)
-    ser = _open_serial(port, baud)
+    ser = _open_serial(port, baud, cls)
     try:
-        radio = cls(ser)
+        active_cls = cls
+        try:
+            detected = cls.detect_from_serial(ser)
+        except NotImplementedError:
+            detected = cls
+        except Exception as exc:
+            msg = _friendly_error(exc)
+            no_response = getattr(_CONST.get("errors"), "RadioNoResponse", None)
+            if (no_response is not None and isinstance(exc, no_response)) or _looks_like_no_answer(msg):
+                raise ChirpNoResponse(msg) from exc
+            if _looks_like_model_mismatch(msg):
+                expected = _driver_label(driver_name, cls)
+                raise ChirpModelMismatch(
+                    f"Radio model mismatch: the connected radio did not match the selected "
+                    f"{expected} ({msg}). "
+                    "Select the matching model, or choose Auto-detect, then detect again.",
+                    expected=expected,
+                ) from exc
+            raise ChirpError(msg) from exc
+        if isinstance(detected, type) and detected is not cls:
+            actual_driver = driver_name_for_class(detected) or getattr(detected, "__name__", "another driver")
+            actual = _driver_label(actual_driver, detected)
+            expected = _driver_label(driver_name, cls)
+            _exit_program_mode(ser, detected)
+            raise ChirpModelMismatch(
+                f"Radio model mismatch: the connected radio is {actual}, "
+                f"not the selected {expected}. "
+                "Select the matching model, or choose Auto-detect, then detect again.",
+                actual=actual,
+                expected=expected,
+            )
+        if isinstance(detected, type):
+            active_cls = detected
+        radio = active_cls(ser)
         radio.status_fn = _noop_status
         try:
             radio.sync_in()
@@ -271,7 +383,7 @@ def upload_port(port: str, driver_name: str, raw: bytes) -> None:
     """Write a complete memory image to *port* with a CHIRP driver."""
     cls = driver_class(driver_name)
     baud = int(getattr(cls, "BAUD_RATE", 9600) or 9600)
-    ser = _open_serial(port, baud)
+    ser = _open_serial(port, baud, cls)
     try:
         try:
             radio = cls(ser)

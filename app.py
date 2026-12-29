@@ -28,7 +28,7 @@ import layout
 import models
 import stations
 
-APP_VERSION = "0.2.1"
+APP_VERSION = "0.2.2"
 ROOT = pathlib.Path(os.environ.get("RADIO_ACTIVE_ROOT") or pathlib.Path(__file__).resolve().parent)
 BACKUP_DIR = pathlib.Path(os.environ.get("RADIO_ACTIVE_BACKUP_DIR") or (ROOT / "backups"))
 STATIC_DIR = pathlib.Path(os.environ.get("RADIO_ACTIVE_STATIC_DIR") or (ROOT / "static"))
@@ -380,6 +380,14 @@ class RadioManager:
                     attempts.append({
                         "port": port,
                         "result": f"no answer from radio ({label} CHIRP driver: {exc})",
+                    })
+                    continue
+                except chirp_bridge.ChirpModelMismatch as exc:
+                    attempts.append({"port": port, "result": f"{label} CHIRP driver: {exc}"})
+                    mismatches.append({
+                        "port": port, "ident_hex": "",
+                        "actual": exc.actual or "a different or unknown radio",
+                        "expected": label,
                     })
                     continue
                 except Exception as exc:

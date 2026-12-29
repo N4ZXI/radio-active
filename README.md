@@ -116,7 +116,7 @@ To try the complete interface without a radio connected:
 
 ## USB serial permission on Linux
 
-The CH340 USB cable usually appears as `/dev/ttyUSB0`. Linux normally lets only the `root` user and the `dialout` group open it. You need one of these:
+The programming cable usually appears as `/dev/ttyUSB0` or `/dev/ttyACM0`. Linux normally lets only the `root` user and the `dialout` group open it. The app works with any USB interface cable that Linux exposes as a serial port. Different cables use different USB-to-serial chips (CH340/CH341, PL2303, CP2102, FTDI); the chip is shown on the splash screen as a USB ID such as `USB 1a86:7523`. You need one of these:
 
 Temporary, until the cable is unplugged or the computer restarts:
 
@@ -124,15 +124,21 @@ Temporary, until the cable is unplugged or the computer restarts:
 sudo chmod 666 /dev/ttyUSB0
 ```
 
-Permanent rule for the CH340 cable (recommended):
+Permanent rule for the common programming cable chips (recommended). It replaces the old CH340-only rule:
 
 ```bash
-echo 'SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="7523", MODE="0666"' | sudo tee /etc/udev/rules.d/99-tidradio-h3.rules
+sudo tee /etc/udev/rules.d/99-radio-active-cables.rules >/dev/null <<'EOF'
+# CH340/CH341, PL2303, CP210x and FTDI USB programming cables
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", MODE="0666"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="067b", MODE="0666"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", MODE="0666"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", MODE="0666"
+EOF
 sudo udevadm control --reload-rules
 sudo udevadm trigger
 ```
 
-Then unplug and re-plug the cable. If the app still shows a permission error, check the device name with `ls -l /dev/ttyUSB*`; the permanent rule covers any port name for this cable chip.
+Then unplug and re-plug the cable. If the app still shows a permission error, check the device name with `ls -l /dev/ttyUSB*`; the permanent rule covers any port name for these cable chips. If your cable uses a different chip, add a rule with its USB vendor ID (shown on the splash screen or by `lsusb`). The Android app's USB bridge supports CH340/CH341 cables only.
 
 ## Using the programmer
 
@@ -229,6 +235,8 @@ The app uses the CHIRP package installed on your system (`/usr/lib/python3/dist-
 
 CHIRP-backed ready models (12 files): TIDRADIO TD-H8 (Unlocked, GMRS, HAM), Baofeng UV-5R, BF-F8HP, UV-82, BF-888S, Radioddity DB25-G, TYT TH-UV88, Kenwood TK-270G, Anytone AT-778UV, and Anytone AT-778UVII (CHIRP `AnyTone_778UV_VOX` driver; the AT-778UVII is the VOX-equipped second generation of the AT-778UV). Read and write convert channels and settings through the CHIRP driver and verify the whole memory image after writing.
 
+Before a download, the bridge runs the CHIRP driver's own serial detection first, as CHIRP does. Some drivers need that step to put the radio into programming mode, and it selects the right variant class (for example AnyTone 778UV or AnyTone 778UV VOX). The serial port opens with the driver's RTS/DTR and flow-control settings, so different USB interface cables are handled the same way as in CHIRP. If the radio answers as a different model than the selected one, detection reports the model that answered.
+
 Install CHIRP on Debian/Ubuntu with `sudo apt install chirp`. If CHIRP is missing, its model files report a model error instead of pretending to work.
 
 **Open-source stock driver exists, but is not integrated yet (9):**
@@ -304,6 +312,7 @@ Protocol and memory layout were implemented with reference to CHIRP's TD-H3 driv
 - CHIRP bridge: 15 ready models load with no catalog problems. Synthetic image round-trips passed for UV-5R, BF-F8HP, UV-82, TH-UV88, AT-778UV, AT-778UVII and TD-H8 variants (channel, tone, name and power data). UV-5R and AT-778UV settings changes round-trip through the CHIRP driver. DB25-G and Kenwood TK-270G need a real radio image because those CHIRP drivers read band/ident data from the image.
 - The Baofeng UV-5R profile (`models/baofeng-uv-5r.json`) uses the installed CHIRP `Baofeng_UV-5R` driver. The Anytone AT-778UVII profile (`models/anytone-at-778uvii.json`) uses the installed CHIRP `AnyTone_778UV_VOX` driver. The AT-778UVII is the VOX-equipped second generation of the AT-778UV.
 - The CHIRP-backed models were not tested on physical radios here. The connected `/dev/ttyUSB0` (CH340) did not answer the TD-H3, TD-H8, UV-5R or DB25-G probes during this session. No charged UV-5R or AT-778UVII radio was available for a test. Read and write still need a test with the real radio models.
+- Version 0.2.2 (Linux): CHIRP downloads now run the driver's `detect_from_serial()` step before `sync_in()`. This fixes the Anytone AT-778UV and AT-778UVII selections that never sent the programming-mode command, and the serial port now uses the driver's RTS/DTR/flow-control settings. Checked with a PTY emulator and a test driver; not yet verified on a physical AT-778UV or AT-778UVII.
 - The serial protocol was also tested against a PTY TD-H3 emulator.
 - Auto-update was tested with a copy of the app at an older version: startup found the newer GitHub release, downloaded it, verified its version and Python files, and replaced the app files.
 - The FM single-slot rule (104.7 MHz Q105) is implemented in the API and UI; no one-slot radio was available for a physical test.
