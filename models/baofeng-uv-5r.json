@@ -15,7 +15,7 @@
     "usb_note": "Most programming cables use a CH340 (1a86:7523), PL2303 (067b:2303) or CP2102 (10c4:ea60) USB serial chip. That identifies the cable chip, not the radio model, so no USB ID is set for this reference entry."
   },
   "memory": null,
-  "protocol_notes": "Baofeng two-way serial clone protocol used by the UV-5R family. Needs a driver, and firmware variants must be checked.",
+  "protocol_notes": "Baofeng two-way serial clone protocol used by the UV-5R family. Uses the installed CHIRP Baofeng_UV-5R driver; firmware variants must be checked.",
   "driver_status": "integrated",
   "driver_sources": [
     {

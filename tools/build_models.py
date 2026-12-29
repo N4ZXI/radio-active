@@ -40,6 +40,7 @@ CHIRP_MODELS = {
     "tyt-th-uv88": "TYT_TH-UV88",
     "kenwood-tk-270g": "Kenwood_TK-270G",
     "anytone-at-778uv": "AnyTone_778UV",
+    "anytone-at-778uvii": "AnyTone_778UV_VOX",
 }
 
 # Extra TD-H8 variants that share the CHIRP tdh8 driver with different idents.
@@ -58,7 +59,7 @@ REFERENCE_MODELS = [
 
     # Baofeng and similar radios
     ("baofeng-uv-5r", "Baofeng", "Baofeng UV-5R", "UV-5R family (UV-5R Plus, UV-5RTP and similar)",
-     "Baofeng two-way serial clone protocol used by the UV-5R family. Needs a driver, and firmware variants must be checked."),
+     "Baofeng two-way serial clone protocol used by the UV-5R family. Uses the installed CHIRP Baofeng_UV-5R driver; firmware variants must be checked."),
     ("baofeng-bf-f8hp", "Baofeng", "Baofeng BF-F8HP", "BF-F8HP family",
      "Baofeng two-way serial clone protocol. Needs a driver and verification of the exact firmware."),
     ("baofeng-uv-82", "Baofeng", "Baofeng UV-82", "UV-82 family",
@@ -91,6 +92,8 @@ REFERENCE_MODELS = [
      "Vendor DMR CPS/codeplug protocol. Needs a dedicated driver; not a simple serial clone."),
     ("anytone-at-778uv", "Anytone", "Anytone AT-778UV", "Analog dual-band mobile",
      "AnyTone serial clone protocol. Uses the installed CHIRP AnyTone_778UV driver."),
+    ("anytone-at-778uvii", "Anytone", "Anytone AT-778UVII", "Analog dual-band mobile (second generation, VOX)",
+     "AnyTone serial clone protocol for the VOX-equipped second generation AT-778UVII. Uses the installed CHIRP AnyTone_778UV_VOX driver."),
     ("anytone-at-779uv", "Anytone", "Anytone AT-779UV", "Analog dual-band mobile",
      "Vendor serial/CPS programming protocol. Needs a dedicated driver and model-specific test."),
 

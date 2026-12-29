@@ -34,7 +34,7 @@ On Linux desktops, `./tools/install_desktop_shortcut.sh` creates a desktop short
 
 The Android app shows the same web interface in a WebView and runs the Flask server on the tablet at `127.0.0.1` (loopback only). It includes the built-in TD-H3 driver and a native USB-host bridge for the CH340/CH341 programming cable. The CHIRP package is not included on Android, so CHIRP-backed models are hidden there.
 
-A release-signed build is at `dist/radio-active-0.2.0.apk`. To build from source you need JDK 17 or newer, Android SDK platform 34 with build-tools 34, and Python 3.12.
+A release-signed build is at `dist/radio-active-0.2.1.apk`. To build from source you need JDK 17 or newer, Android SDK platform 34 with build-tools 34, and Python 3.12.
 
 Debug build (uses the debug key):
 
@@ -55,7 +55,7 @@ The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk` 
 Install it on a tablet with USB debugging enabled:
 
 ```bash
-adb install -r dist/radio-active-0.2.0.apk
+adb install -r dist/radio-active-0.2.1.apk
 ```
 
 Or copy the APK to the tablet and open it to sideload.
@@ -188,7 +188,7 @@ The splash screen shows the local model counts (ready and reference), loaded mod
 
 The splash screen has **Manufacturer** and **Model** drop-down boxes, like CHIRP. The default is **Auto-detect (installed drivers)**. After a successful auto-detect, the boxes show the detected brand and model. Pick a brand and model, then click **Detect Radio** to apply the choice.
 
-- A ready model is probed and checked. Ready models are the three TD-H3 variants and the CHIRP-backed models: TD-H8 (Unlocked, GMRS, HAM), Baofeng UV-5R, BF-F8HP, UV-82, BF-888S, Radioddity DB25-G, TYT TH-UV88, Kenwood TK-270G, and Anytone AT-778UV. If the connected radio answers as a different model, detection says so and Read stays off.
+- A ready model is probed and checked. Ready models are the three TD-H3 variants and the CHIRP-backed models: TD-H8 (Unlocked, GMRS, HAM), Baofeng UV-5R, BF-F8HP, UV-82, BF-888S, Radioddity DB25-G, TYT TH-UV88, Kenwood TK-270G, Anytone AT-778UV, and Anytone AT-778UVII (using the 778UV VOX driver). If the connected radio answers as a different model, detection says so and Read stays off.
 - A reference model (for example Radioddity GD-88) shows **Driver needed**. The app does not send a probe and does not read or write until a protocol driver is installed for it.
 - Changing the selection disables **Read Radio** until Detect Radio is run for that selection. The choice is not saved across page reloads.
 
@@ -209,7 +209,7 @@ The splash screen has **Manufacturer** and **Model** drop-down boxes, like CHIRP
 
 ### Reference model files (driver needed)
 
-The app currently has **14 ready models** and **20 reference models**. Ready models have a real probe, read and write driver. Reference entries appear in the local model list and the splash count, but they are marked **driver needed**. They do not add a probe command, do not enable read/write, and do not pretend to use another radio's protocol.
+The app currently has **15 ready models** and **20 reference models**. Ready models have a real probe, read and write driver. Reference entries appear in the local model list and the splash count, but they are marked **driver needed**. They do not add a probe command, do not enable read/write, and do not pretend to use another radio's protocol.
 
 Reference models still waiting for a driver:
 
@@ -227,7 +227,7 @@ Rebuild these files with `.venv/bin/python tools/build_models.py`. To add a work
 
 The app uses the CHIRP package installed on your system (`/usr/lib/python3/dist-packages/chirp` or `/usr/local/lib/python3/dist-packages/chirp`). CHIRP is a separate, mature open-source project (GPL-3.0) with real clone-mode drivers. Radio-Active imports those drivers locally at runtime; no CHIRP source code is copied into this project and no internet access is used.
 
-CHIRP-backed ready models (11 files): TIDRADIO TD-H8 (Unlocked, GMRS, HAM), Baofeng UV-5R, BF-F8HP, UV-82, BF-888S, Radioddity DB25-G, TYT TH-UV88, Kenwood TK-270G, Anytone AT-778UV. Read and write convert channels and settings through the CHIRP driver and verify the whole memory image after writing.
+CHIRP-backed ready models (12 files): TIDRADIO TD-H8 (Unlocked, GMRS, HAM), Baofeng UV-5R, BF-F8HP, UV-82, BF-888S, Radioddity DB25-G, TYT TH-UV88, Kenwood TK-270G, Anytone AT-778UV, and Anytone AT-778UVII (CHIRP `AnyTone_778UV_VOX` driver; the AT-778UVII is the VOX-equipped second generation of the AT-778UV). Read and write convert channels and settings through the CHIRP driver and verify the whole memory image after writing.
 
 Install CHIRP on Debian/Ubuntu with `sudo apt install chirp`. If CHIRP is missing, its model files report a model error instead of pretending to work.
 
@@ -235,7 +235,7 @@ Install CHIRP on Debian/Ubuntu with `sudo apt install chirp`. If CHIRP is missin
 
 - dmrconfig and qdmr: Radioddity GD-77, RD-5R; TYT MD-380, MD-UV380; Anytone AT-D878UV.
 - qdmr only: Anytone AT-D578UV and AT-D578UV II.
-- CHIRP lists these, but they are not mapped yet: Anytone AT-779UV (not in installed CHIRP; AT-778UV is now mapped), Kenwood TK-880 (not in installed CHIRP), Kenwood TM-V71A (CHIRP has a live-mode TM-V71 driver; the image bridge does not use live-mode drivers yet).
+- CHIRP lists these, but they are not mapped yet: Anytone AT-779UV (not in the installed CHIRP package), Kenwood TK-880 (not in installed CHIRP), Kenwood TM-V71A (CHIRP has a live-mode TM-V71 driver; the image bridge does not use live-mode drivers yet).
 
 dmrconfig is BSD-3-Clause. qdmr is GPL-3.0. DMR radios need a different engine (codeplug/codec) than the CHIRP image bridge.
 
@@ -301,12 +301,13 @@ Protocol and memory layout were implemented with reference to CHIRP's TD-H3 driv
 - Demo mode was exercised end-to-end in headless Chromium: range selection, bulk tones/power, Weather and Local Air inserts, FCC FM fill, settings edits, coverage, CSV export, and Write & Verify.
 - Splash and save/load flows were tested in headless Chromium on the physical radio and in demo mode: startup detection without an automatic read, Read Radio from the splash, Save Config, Save Layout, Home with unsaved-edit guard, load complete config, load portable layout, conversion report, and Write & Verify for a loaded config. The saved config's 8192-byte image matched a fresh live read byte-for-byte. The physical radio was not written during these save/load tests.
 - Local model files are checked first on each detection with no internet access. Tests covered catalog loading, template download, import validation, unknown radio IDs, USB serial devices with no protocol answer, and a custom H3-protocol model loaded from a local file.
-- CHIRP bridge: 14 ready models load with no catalog problems. Synthetic image round-trips passed for UV-5R, BF-F8HP, UV-82, TH-UV88, AT-778UV and TD-H8 variants (channel, tone, name and power data). UV-5R and AT-778UV settings changes round-trip through the CHIRP driver. DB25-G and Kenwood TK-270G need a real radio image because those CHIRP drivers read band/ident data from the image.
-- The CHIRP-backed models were not tested on physical radios here. The connected `/dev/ttyUSB0` (CH340) did not answer the TD-H3, TD-H8, UV-5R or DB25-G probes during this session. Read and write still need a test with the real radio models.
+- CHIRP bridge: 15 ready models load with no catalog problems. Synthetic image round-trips passed for UV-5R, BF-F8HP, UV-82, TH-UV88, AT-778UV, AT-778UVII and TD-H8 variants (channel, tone, name and power data). UV-5R and AT-778UV settings changes round-trip through the CHIRP driver. DB25-G and Kenwood TK-270G need a real radio image because those CHIRP drivers read band/ident data from the image.
+- The Baofeng UV-5R profile (`models/baofeng-uv-5r.json`) uses the installed CHIRP `Baofeng_UV-5R` driver. The Anytone AT-778UVII profile (`models/anytone-at-778uvii.json`) uses the installed CHIRP `AnyTone_778UV_VOX` driver. The AT-778UVII is the VOX-equipped second generation of the AT-778UV.
+- The CHIRP-backed models were not tested on physical radios here. The connected `/dev/ttyUSB0` (CH340) did not answer the TD-H3, TD-H8, UV-5R or DB25-G probes during this session. No charged UV-5R or AT-778UVII radio was available for a test. Read and write still need a test with the real radio models.
 - The serial protocol was also tested against a PTY TD-H3 emulator.
 - Auto-update was tested with a copy of the app at an older version: startup found the newer GitHub release, downloaded it, verified its version and Python files, and replaced the app files.
 - The FM single-slot rule (104.7 MHz Q105) is implemented in the API and UI; no one-slot radio was available for a physical test.
-- Android APK: the debug build was installed on a Samsung SM-X210 tablet (Android 16) with a stock TIDRADIO TD-H3 (Unlocked, `P31183`) on a CH340 USB OTG cable (`1a86:7523`). The app asked for USB access, auto-detected the radio, and read all 199 channel slots (120 active), 80 settings, and 9 filled FM presets (8192 bytes). **Write & Verify** wrote the full image and verified the read-back with 0 mismatches in about 16–17 seconds; the same flow passed from the on-screen **Write & Verify** button. A reversible test channel (`RA-TEST`, RX 162.400 MHz) in slot 121 survived a fresh read, and restoring the original image produced the exact original SHA-256 (`3d813cdb…`). Earlier test builds were debug-signed; the release APK is now signed with the release key (`6fc7f213…`). Save Config, Save Layout, and CSV export were verified in `Downloads/Radio-Active/` (`/sdcard/Download/Radio-Active/`), with valid JSON/CSV content and MediaStore entries. After the USB and file-save bridge review, the rebuilt APK was installed and tested on the same tablet: detection, full read (199 slots, 120 active), **Write & Verify** (8192 bytes, 0 mismatches in 16.1 s), and all three exports passed. A test local model stayed in the user models folder after an app restart, and old bundled copies were removed from that folder; the test model was removed afterwards. Android auto-update was tested with release-signed builds: a release-signed 0.2.0 base APK installed on the tablet offered a release-signed 0.2.1 test APK (versionCode 3), downloaded it, passed the app-install permission flow and Play Protect verification, and completed the Android install after the on-screen **Update** tap. The app restarted as version 0.2.1; the installed APK matched the test APK's SHA-256 (`bb5ef563…`) and the release certificate (`6fc7f213…`). The restarted app loaded the web UI, detected the TD-H3 on `android-usb`, and logged `No newer APK release found (installed 0.2.1)`. Switching from the debug key to the release key required uninstalling the old app, so its private test data was cleared; exported files in `Downloads/Radio-Active/` remained. The release-signed source build is `dist/radio-active-0.2.0.apk`.
+- Android APK: the debug build was installed on a Samsung SM-X210 tablet (Android 16) with a stock TIDRADIO TD-H3 (Unlocked, `P31183`) on a CH340 USB OTG cable (`1a86:7523`). The app asked for USB access, auto-detected the radio, and read all 199 channel slots (120 active), 80 settings, and 9 filled FM presets (8192 bytes). **Write & Verify** wrote the full image and verified the read-back with 0 mismatches in about 16–17 seconds; the same flow passed from the on-screen **Write & Verify** button. A reversible test channel (`RA-TEST`, RX 162.400 MHz) in slot 121 survived a fresh read, and restoring the original image produced the exact original SHA-256 (`3d813cdb…`). Earlier test builds were debug-signed; the release APK is now signed with the release key (`6fc7f213…`). Save Config, Save Layout, and CSV export were verified in `Downloads/Radio-Active/` (`/sdcard/Download/Radio-Active/`), with valid JSON/CSV content and MediaStore entries. After the USB and file-save bridge review, the rebuilt APK was installed and tested on the same tablet: detection, full read (199 slots, 120 active), **Write & Verify** (8192 bytes, 0 mismatches in 16.1 s), and all three exports passed. A test local model stayed in the user models folder after an app restart, and old bundled copies were removed from that folder; the test model was removed afterwards. Android auto-update was tested with release-signed builds: a release-signed 0.2.0 base APK installed on the tablet offered a release-signed 0.2.1 test APK (versionCode 3), downloaded it, passed the app-install permission flow and Play Protect verification, and completed the Android install after the on-screen **Update** tap. The app restarted as version 0.2.1; the installed APK matched the test APK's SHA-256 (`bb5ef563…`) and the release certificate (`6fc7f213…`). The restarted app loaded the web UI, detected the TD-H3 on `android-usb`, and logged `No newer APK release found (installed 0.2.1)`. Switching from the debug key to the release key required uninstalling the old app, so its private test data was cleared; exported files in `Downloads/Radio-Active/` remained. The release-signed source build is `dist/radio-active-0.2.1.apk`.
 
 ### Checks
 

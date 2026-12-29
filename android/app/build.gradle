@@ -3,8 +3,8 @@ plugins {
     id "com.chaquo.python"
 }
 
-def appVersionName = (project.findProperty("appVersion") ?: "0.2.0").toString()
-def appVersionCode = (project.findProperty("appVersionCode") ?: "2").toString().toInteger()
+def appVersionName = (project.findProperty("appVersion") ?: "0.2.1").toString()
+def appVersionCode = (project.findProperty("appVersionCode") ?: "3").toString().toInteger()
 def updateApiUrl = (project.findProperty("updateApiUrl")
         ?: "https://api.github.com/repos/N4ZXI/radio-active/releases?per_page=30").toString()
 def allowLocalUpdateUrl = (project.findProperty("allowLocalUpdateUrl") ?: "false").toString().toBoolean()
