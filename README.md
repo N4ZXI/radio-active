@@ -32,9 +32,9 @@ On Linux desktops, `./tools/install_desktop_shortcut.sh` creates a desktop short
 
 ## Android app (APK)
 
-The Android app shows the same web interface in a WebView and runs the Flask server on the tablet at `127.0.0.1` (loopback only). It includes the built-in TD-H3 driver, a bundled copy of the CHIRP core and the AnyTone AT-778UV / AT-778UVII driver (`vendor/chirp`), and a native USB-host bridge for the CH340/CH341 programming cable. Other CHIRP-backed models are not bundled on Android, so they are hidden there.
+The Android app shows the same web interface in a WebView and runs the Flask server on the tablet at `127.0.0.1` (loopback only). It includes the built-in TD-H3 driver, a bundled copy of the CHIRP core and the AnyTone AT-778UV / AT-778UVII / AT-779UV drivers (`vendor/chirp`), and a native USB-host bridge for the CH340/CH341 programming cable. Other CHIRP-backed models are not bundled on Android, so they are hidden there.
 
-A release-signed build is at `dist/radio-active-0.2.2.apk`. To build from source you need JDK 17 or newer, Android SDK platform 34 with build-tools 34, and Python 3.12.
+A release-signed build is at `dist/radio-active-0.2.3.apk`. To build from source you need JDK 17 or newer, Android SDK platform 34 with build-tools 34, and Python 3.12.
 
 Debug build (uses the debug key):
 
@@ -55,16 +55,16 @@ The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk` 
 Install it on a tablet with USB debugging enabled:
 
 ```bash
-adb install -r dist/radio-active-0.2.2.apk
+adb install -r dist/radio-active-0.2.3.apk
 ```
 
 Or copy the APK to the tablet and open it to sideload.
 
-To use a TIDRADIO TD-H3 or an AnyTone AT-778UV / AT-778UVII:
+To use a TIDRADIO TD-H3 or an AnyTone AT-778UV / AT-778UVII / AT-779UV:
 
 1. Connect the radio with the CH340 programming cable and a USB-C OTG adapter, then switch the radio on.
 2. Open **Radio-Active**. If the cable is attached, Android asks for USB access the first time; tap **Allow**.
-3. Tap **Continue to Radio-Active**. For an AnyTone, select the AT-778UV or AT-778UVII model, then tap **Detect Radio**.
+3. Tap **Continue to Radio-Active**. For an AnyTone, select the AT-778UV, AT-778UVII, or AT-779UV model, then tap **Detect Radio**.
 
 Android notes:
 
@@ -111,7 +111,7 @@ To try the complete interface without a radio connected:
 - Linux, or an Android tablet for the APK (see **Android app (APK)** above).
 - Python 3.10 or newer with `venv` (on Debian or Ubuntu: `sudo apt install python3 python3-venv`).
 - `run.sh` creates `.venv/` and installs Flask, pyserial, and requests from `requirements.txt`.
-- CHIRP for CHIRP-backed radios (on Debian or Ubuntu: `sudo apt install chirp`). The built-in TD-H3 driver works without CHIRP. The app also ships a bundled copy of the CHIRP core and the AnyTone AT-778UV / AT-778UVII driver in `vendor/chirp`, used on Android and as a fallback on Linux. Other CHIRP-backed model files need the system CHIRP package.
+- CHIRP for CHIRP-backed radios (on Debian or Ubuntu: `sudo apt install chirp`). The built-in TD-H3 driver works without CHIRP. The app also ships a bundled copy of the CHIRP core and the AnyTone AT-778UV / AT-778UVII / AT-779UV drivers in `vendor/chirp`, used on Android and as a fallback on Linux. Other CHIRP-backed model files need the system CHIRP package.
 - A USB programming cable and permission to open its serial port (see below).
 
 ## USB serial permission on Linux
@@ -194,7 +194,7 @@ The splash screen shows the local model counts (ready and reference), loaded mod
 
 The splash screen has **Manufacturer** and **Model** drop-down boxes, like CHIRP. The default is **Auto-detect (installed drivers)**. After a successful auto-detect, the boxes show the detected brand and model. Pick a brand and model, then click **Detect Radio** to apply the choice.
 
-- A ready model is probed and checked. Ready models are the three TD-H3 variants and the CHIRP-backed models: TD-H8 (Unlocked, GMRS, HAM), Baofeng UV-5R, BF-F8HP, UV-82, BF-888S, Radioddity DB25-G, TYT TH-UV88, Kenwood TK-270G, Anytone AT-778UV, and Anytone AT-778UVII (using the 778UV VOX driver). If the connected radio answers as a different model, detection says so and Read stays off.
+- A ready model is probed and checked. Ready models are the three TD-H3 variants and the CHIRP-backed models: TD-H8 (Unlocked, GMRS, HAM), Baofeng UV-5R, BF-F8HP, UV-82, BF-888S, Radioddity DB25-G, TYT TH-UV88, Kenwood TK-270G, Anytone AT-778UV, Anytone AT-778UVII (using the 778UV VOX driver), and Anytone AT-779UV (using the Retevis RT98 driver). If the connected radio answers as a different model, detection says so and Read stays off.
 - A reference model (for example Radioddity GD-88) shows **Driver needed**. The app does not send a probe and does not read or write until a protocol driver is installed for it.
 - Changing the selection disables **Read Radio** until Detect Radio is run for that selection. The choice is not saved across page reloads.
 
@@ -215,13 +215,13 @@ The splash screen has **Manufacturer** and **Model** drop-down boxes, like CHIRP
 
 ### Reference model files (driver needed)
 
-The app currently has **15 ready models** and **20 reference models**. Ready models have a real probe, read and write driver. Reference entries appear in the local model list and the splash count, but they are marked **driver needed**. They do not add a probe command, do not enable read/write, and do not pretend to use another radio's protocol.
+The app currently has **16 ready models** and **19 reference models**. Ready models have a real probe, read and write driver. Reference entries appear in the local model list and the splash count, but they are marked **driver needed**. They do not add a probe command, do not enable read/write, and do not pretend to use another radio's protocol.
 
 Reference models still waiting for a driver:
 
 - Radioddity: GD-77, GD-88, RD-5R.
 - TYT: MD-380, MD-UV380 (DMR handhelds).
-- Anytone: AT-D878UV, AT-D578UV, AT-779UV.
+- Anytone: AT-D878UV, AT-D578UV.
 - TIDRADIO: TD-H9.
 - Stryker: SR-25MC, SR-94HPC, SR-655HPC, SR-955HPC.
 - Motorola: GP340, CP200, HT750, XPR 6550.
@@ -231,19 +231,19 @@ Rebuild these files with `.venv/bin/python tools/build_models.py`. To add a work
 
 ### CHIRP driver integration
 
-The app uses the CHIRP package installed on your system (`/usr/lib/python3/dist-packages/chirp` or `/usr/local/lib/python3/dist-packages/chirp`). CHIRP is a separate, mature open-source project (GPL-3.0) with real clone-mode drivers. Radio-Active imports those drivers locally at runtime; no CHIRP source code is copied into this project and no internet access is used.
+The app uses the CHIRP package installed on your system (`/usr/lib/python3/dist-packages/chirp` or `/usr/local/lib/python3/dist-packages/chirp`). CHIRP is a separate, mature open-source project (GPL-3.0) with real clone-mode drivers. Radio-Active imports those drivers locally at runtime; no internet access is used. On Linux it uses the CHIRP package installed on your system. On Android, and as a fallback when system CHIRP is missing, it uses the bundled copy in `vendor/chirp` (CHIRP core plus the AnyTone 778UV and AT-779UV drivers).
 
-CHIRP-backed ready models (12 files): TIDRADIO TD-H8 (Unlocked, GMRS, HAM), Baofeng UV-5R, BF-F8HP, UV-82, BF-888S, Radioddity DB25-G, TYT TH-UV88, Kenwood TK-270G, Anytone AT-778UV, and Anytone AT-778UVII (CHIRP `AnyTone_778UV_VOX` driver; the AT-778UVII is the VOX-equipped second generation of the AT-778UV). Read and write convert channels and settings through the CHIRP driver and verify the whole memory image after writing.
+CHIRP-backed ready models (13 files): TIDRADIO TD-H8 (Unlocked, GMRS, HAM), Baofeng UV-5R, BF-F8HP, UV-82, BF-888S, Radioddity DB25-G, TYT TH-UV88, Kenwood TK-270G, Anytone AT-778UV, Anytone AT-778UVII (CHIRP `AnyTone_778UV_VOX` driver; the AT-778UVII is the VOX-equipped second generation of the AT-778UV), and Anytone AT-779UV (CHIRP `Retevis_RT98` driver, which handles AT-779U/V/W). Read and write convert channels and settings through the CHIRP driver and verify the whole memory image after writing.
 
 Before a download, the bridge runs the CHIRP driver's own serial detection first, as CHIRP does. Some drivers need that step to put the radio into programming mode, and it selects the right variant class (for example AnyTone 778UV or AnyTone 778UV VOX). The serial port opens with the driver's RTS/DTR and flow-control settings, so different USB interface cables are handled the same way as in CHIRP. If the radio answers as a different model than the selected one, detection reports the model that answered.
 
 Install CHIRP on Debian/Ubuntu with `sudo apt install chirp`. If CHIRP is missing, its model files report a model error instead of pretending to work.
 
-**Open-source stock driver exists, but is not integrated yet (9):**
+**Open-source stock driver exists, but is not integrated yet (8):**
 
 - dmrconfig and qdmr: Radioddity GD-77, RD-5R; TYT MD-380, MD-UV380; Anytone AT-D878UV.
 - qdmr only: Anytone AT-D578UV and AT-D578UV II.
-- CHIRP lists these, but they are not mapped yet: Anytone AT-779UV (not in the installed CHIRP package), Kenwood TK-880 (not in installed CHIRP), Kenwood TM-V71A (CHIRP has a live-mode TM-V71 driver; the image bridge does not use live-mode drivers yet).
+- CHIRP lists these, but they are not mapped yet: Kenwood TK-880 (not in installed CHIRP), Kenwood TM-V71A (CHIRP has a live-mode TM-V71 driver; the image bridge does not use live-mode drivers yet).
 
 dmrconfig is BSD-3-Clause. qdmr is GPL-3.0. DMR radios need a different engine (codeplug/codec) than the CHIRP image bridge.
 
@@ -279,7 +279,7 @@ Local Air and Local FM need your ZIP code. The app geocodes it with Zippopotam.u
 - Radio memory image is 8192 bytes with 199 channel slots at the stock TD-H3 addresses.
 - The app refuses transmits outside the detected variant's TX coverage and refuses TX on airband frequencies. If the radio is a GMRS variant, channels 31–54 are limited to GMRS frequencies by the driver. Follow your local radio regulations; a GMRS license is required for GMRS transmit in the United States.
 - Write validation is strict; read-back verification is byte-for-byte. Do not unplug the radio or close the terminal during a write.
-- Android uses a built-in USB-host bridge (`UsbSerialBridge.java`) for CH340 (`1a86:7523`) and CH341 (`1a86:5523`) cables. It was tested with a stock TIDRADIO TD-H3 (Unlocked) for detection, full read, and Write & Verify. CHIRP-backed models are not available in the APK.
+- Android uses a built-in USB-host bridge (`UsbSerialBridge.java`) for CH340 (`1a86:7523`) and CH341 (`1a86:5523`) cables. It was tested with a stock TIDRADIO TD-H3 (Unlocked) for detection, full read, and Write & Verify. The APK also bundles the CHIRP driver for the AnyTone AT-778UV, AT-778UVII, and AT-779UV. Other CHIRP-backed models are not in the APK.
 
 ## Development
 
@@ -299,7 +299,7 @@ Local Air and Local FM need your ZIP code. The app geocodes it with Zippopotam.u
 - `static/` — browser interface (plain HTML, CSS, JavaScript).
 - `data/us_airports.json` — bundled airport and frequency data from OurAirports (public domain), rebuilt with `tools/build_airports.py`.
 
-Protocol and memory layout were implemented with reference to CHIRP's TD-H3 driver (`tdh8.py`) and the public TD-H3 protocol notes from the nicsure TD-H3-Engineering project. CHIRP-backed models call the CHIRP package installed on your system; no CHIRP source code is bundled in this project.
+Protocol and memory layout were implemented with reference to CHIRP's TD-H3 driver (`tdh8.py`) and the public TD-H3 protocol notes from the nicsure TD-H3-Engineering project. CHIRP-backed models use the CHIRP package installed on your system, or the small bundled CHIRP core and AnyTone drivers in `vendor/chirp` on Android and as a fallback. `tools/build_models.py` rebuilds the local model files.
 
 ### Verification status
 
@@ -309,9 +309,10 @@ Protocol and memory layout were implemented with reference to CHIRP's TD-H3 driv
 - Demo mode was exercised end-to-end in headless Chromium: range selection, bulk tones/power, Weather and Local Air inserts, FCC FM fill, settings edits, coverage, CSV export, and Write & Verify.
 - Splash and save/load flows were tested in headless Chromium on the physical radio and in demo mode: startup detection without an automatic read, Read Radio from the splash, Save Config, Save Layout, Home with unsaved-edit guard, load complete config, load portable layout, conversion report, and Write & Verify for a loaded config. The saved config's 8192-byte image matched a fresh live read byte-for-byte. The physical radio was not written during these save/load tests.
 - Local model files are checked first on each detection with no internet access. Tests covered catalog loading, template download, import validation, unknown radio IDs, USB serial devices with no protocol answer, and a custom H3-protocol model loaded from a local file.
-- CHIRP bridge: 15 ready models load with no catalog problems. Synthetic image round-trips passed for UV-5R, BF-F8HP, UV-82, TH-UV88, AT-778UV, AT-778UVII and TD-H8 variants (channel, tone, name and power data). UV-5R and AT-778UV settings changes round-trip through the CHIRP driver. DB25-G and Kenwood TK-270G need a real radio image because those CHIRP drivers read band/ident data from the image.
+- CHIRP bridge: 16 ready models load with no catalog problems. Synthetic image round-trips passed for UV-5R, BF-F8HP, UV-82, TH-UV88, AT-778UV, AT-778UVII, AT-779UV and TD-H8 variants (channel, tone, name and power data). UV-5R and AT-778UV settings changes round-trip through the CHIRP driver. DB25-G and Kenwood TK-270G need a real radio image because those CHIRP drivers read band/ident data from the image.
 - The Baofeng UV-5R profile (`models/baofeng-uv-5r.json`) uses the installed CHIRP `Baofeng_UV-5R` driver. The Anytone AT-778UVII profile (`models/anytone-at-778uvii.json`) uses the installed CHIRP `AnyTone_778UV_VOX` driver. The AT-778UVII is the VOX-equipped second generation of the AT-778UV.
 - The CHIRP-backed models were not tested on physical radios here. The connected `/dev/ttyUSB0` (CH340) did not answer the TD-H3, TD-H8, UV-5R or DB25-G probes during this session. No charged UV-5R or AT-778UVII radio was available for a test. Read and write still need a test with the real radio models.
+- Version 0.2.3: the Android APK bundles the CHIRP `Retevis_RT98` driver for the Anytone AT-779UV, and `models/anytone-at-779uv.json` now uses it (AT-779U/V/W). The bundled catalog loads the model as ready, and a synthetic image channel round-trip passed (199 slots, 6-character names, FM/NFM, Low/Mid/High power). Not yet tested on a physical AT-779UV.
 - Version 0.2.2 (Linux): CHIRP downloads now run the driver's `detect_from_serial()` step before `sync_in()`. This fixes the Anytone AT-778UV and AT-778UVII selections that never sent the programming-mode command, and the serial port now uses the driver's RTS/DTR/flow-control settings. Checked with a PTY emulator and a test driver; not yet verified on a physical AT-778UV or AT-778UVII.
 - The serial protocol was also tested against a PTY TD-H3 emulator.
 - Auto-update was tested with a copy of the app at an older version: startup found the newer GitHub release, downloaded it, verified its version and Python files, and replaced the app files.

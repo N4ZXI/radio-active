@@ -41,6 +41,7 @@ CHIRP_MODELS = {
     "kenwood-tk-270g": "Kenwood_TK-270G",
     "anytone-at-778uv": "AnyTone_778UV",
     "anytone-at-778uvii": "AnyTone_778UV_VOX",
+    "anytone-at-779uv": "Retevis_RT98",
 }
 
 # Extra TD-H8 variants that share the CHIRP tdh8 driver with different idents.
@@ -95,7 +96,7 @@ REFERENCE_MODELS = [
     ("anytone-at-778uvii", "Anytone", "Anytone AT-778UVII", "Analog dual-band mobile (second generation, VOX)",
      "AnyTone serial clone protocol for the VOX-equipped second generation AT-778UVII. Uses the installed CHIRP AnyTone_778UV_VOX driver."),
     ("anytone-at-779uv", "Anytone", "Anytone AT-779UV", "Analog dual-band mobile",
-     "Vendor serial/CPS programming protocol. Needs a dedicated driver and model-specific test."),
+     "AnyTone AT-779UV serial clone protocol. Uses the installed CHIRP Retevis_RT98 driver (AT-779U/V/W)."),
 
     # Stryker
     ("stryker-sr-25mc", "Stryker", "Stryker SR-25MC", "10-meter/CB radio",
@@ -204,10 +205,6 @@ DRIVER_RESEARCH = {
     "anytone-at-d578uv": {
         "driver_status": "open_source_available",
         "driver_sources": [src("qdmr", QDMR, "", "GPL-3.0", "qdmr lists AT-D578UV and AT-D578UV II.")],
-    },
-    "anytone-at-779uv": {
-        "driver_status": "open_source_available",
-        "driver_sources": [src("CHIRP", CHIRP, "", "GPL-3.0", "CHIRP lists 779UV.")],
     },
     "stryker-sr-25mc": {
         "driver_status": "no_public_driver_found",
