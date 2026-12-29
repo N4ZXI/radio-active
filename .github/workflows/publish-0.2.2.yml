@@ -35,8 +35,7 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           git rm -q .github/workflows/publish-0.2.2.yml
           git add -A
-          git -c user.name='Bruce H Orand' -c user.email='206859993+N4ZXI@users.noreply.github.com' commit -q -m 'Publish Radio-Active 0.2.2 beta source' -m 'Include the Anytone CHIRP fixes and bundle the AnyTone driver for Android.' -m '🤖 Generated with Freebuff
-Co-Authored-By: Freebuff <noreply@freebuff.com>'
+          git -c user.name='Bruce H Orand' -c user.email='206859993+N4ZXI@users.noreply.github.com' commit -q -m 'Publish Radio-Active 0.2.2 beta source' -m 'Include the Anytone CHIRP fixes and bundle the AnyTone driver for Android.' -m $'🤖 Generated with Freebuff\nCo-Authored-By: Freebuff <noreply@freebuff.com>'
           git tag -f v0.2.2
           git push origin HEAD:refs/heads/main --force
           git push origin refs/tags/v0.2.2 --force
@@ -45,19 +44,6 @@ Co-Authored-By: Freebuff <noreply@freebuff.com>'
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release edit v0.2.2 --repo "$GITHUB_REPOSITORY" --title 'Radio-Active 0.2.2 Beta' --latest --notes 'Radio-Active 0.2.2 beta.
-
-Linux:
-- CHIRP reads now run detect_from_serial() before sync_in(), as CHIRP does. This sends the programming-mode command for the Anytone 778UV and picks the 778UV or 778UV VOX variant.
-- If the radio answers as a different model than the selected one, detection names the model that answered.
-- Serial ports open with the driver RTS/DTR and flow-control settings. The README lists udev rules for CH340/CH341, PL2303, CP2102 and FTDI cables.
-
-Android:
-- The APK now bundles the CHIRP core and the AnyTone AT-778UV / AT-778UVII driver (vendor/chirp), so these models can be selected and used with a CH340 cable.
-- The Android USB serial bridge now supports the CHIRP read calls (inWaiting/read) over USB OTG.
-
-Testing:
-- The cable tested on the Linux computer is a CH340 (1a86:7523). No physical Anytone radio was connected, so radio read/write on hardware is not yet verified. The Linux app opened the port and reached the CHIRP driver handshake. The Android serial path was tested with a simulated AnyTone radio, including read, edit, write and read-back.
-
-Assets: signed APK, source zip, source tar.gz.'
+          printf '%s\n' 'Radio-Active 0.2.2 beta.' '' 'Linux:' '- CHIRP reads now run detect_from_serial() before sync_in(), as CHIRP does. This sends the programming-mode command for the Anytone 778UV and picks the 778UV or 778UV VOX variant.' '- If the radio answers as a different model than the selected one, detection names the model that answered.' '- Serial ports open with the driver RTS/DTR and flow-control settings. The README lists udev rules for CH340/CH341, PL2303, CP2102 and FTDI cables.' '' 'Android:' '- The APK now bundles the CHIRP core and the AnyTone AT-778UV / AT-778UVII driver (vendor/chirp), so these models can be selected and used with a CH340 cable.' '- The Android USB serial bridge now supports the CHIRP read calls (inWaiting/read) over USB OTG.' '' 'Testing:' '- The cable tested on the Linux computer is a CH340 (1a86:7523). No physical Anytone radio was connected, so radio read/write on hardware is not yet verified. The Linux app opened the port and reached the CHIRP driver handshake. The Android serial path was tested with a simulated AnyTone radio, including read, edit, write and read-back.' '' 'Assets: signed APK, source zip, source tar.gz.' > /tmp/notes.md
+          gh release edit v0.2.2 --repo "$GITHUB_REPOSITORY" --title 'Radio-Active 0.2.2 Beta' --latest --notes-file /tmp/notes.md
           gh release upload v0.2.2 /tmp/rel/radio-active-0.2.2.apk /tmp/rel/radio-active-0.2.2.zip /tmp/rel/radio-active-0.2.2.tar.gz --clobber --repo "$GITHUB_REPOSITORY"
