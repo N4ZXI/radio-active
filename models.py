@@ -50,6 +50,17 @@ def models_dir() -> pathlib.Path:
     return ROOT / "models"
 
 
+def bundled_models_dir() -> pathlib.Path | None:
+    """Read-only bundled model folder, when the app keeps it separate."""
+    override = os.environ.get("RADIO_ACTIVE_BUNDLED_MODELS_DIR")
+    if not override:
+        return None
+    directory = pathlib.Path(override).expanduser()
+    if directory == models_dir():
+        return None
+    return directory
+
+
 def _display_dir(directory: pathlib.Path) -> str:
     try:
         return str(directory.resolve().relative_to(ROOT.resolve())) + "/"
@@ -302,37 +313,71 @@ def _normalize(doc, filename: str) -> dict:
     }
 
 
-def load_catalog() -> dict:
-    """Read ``models/*.json`` from disk.  This is local-only and offline."""
-    directory = models_dir()
+def _load_model_file(path: pathlib.Path, problems: list[str]) -> dict | None:
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        problems.append(f"{path.name}: could not read file ({exc})")
+        return None
+    except json.JSONDecodeError as exc:
+        problems.append(f"{path.name}: not valid JSON ({exc.msg})")
+        return None
+    if isinstance(doc, dict) and doc.get("format") == TEMPLATE_FORMAT:
+        return None
+    if (
+        os.environ.get("RADIO_ACTIVE_SKIP_CHIRP") == "1"
+        and isinstance(doc, dict)
+        and doc.get("driver") == "chirp"
+    ):
+        # The Android app has no CHIRP package; hide those entries cleanly.
+        return None
+    try:
+        return _normalize(doc, path.name)
+    except ModelError as exc:
+        problems.append(f"{path.name}: {exc}")
+        return None
+
+
+def _load_model_dir(directory: pathlib.Path, problems: list[str]) -> list[dict]:
     entries: list[dict] = []
-    problems: list[str] = []
-    files: list[str] = []
-    if directory.exists():
-        for path in sorted(directory.glob("*.json")):
-            try:
-                doc = json.loads(path.read_text(encoding="utf-8"))
-            except OSError as exc:
-                problems.append(f"{path.name}: could not read file ({exc})")
-                continue
-            except json.JSONDecodeError as exc:
-                problems.append(f"{path.name}: not valid JSON ({exc.msg})")
-                continue
-            if isinstance(doc, dict) and doc.get("format") == TEMPLATE_FORMAT:
-                continue
-            try:
-                entry = _normalize(doc, path.name)
-            except ModelError as exc:
-                problems.append(f"{path.name}: {exc}")
-                continue
+    if not directory.exists():
+        return entries
+    for path in sorted(directory.glob("*.json")):
+        entry = _load_model_file(path, problems)
+        if entry is not None:
             entries.append(entry)
-            files.append(path.name)
+    return entries
+
+
+def load_catalog() -> dict:
+    """Read local models from disk.  This is local-only and offline.
+
+    On Android the app ships bundled models in a separate read-only folder.
+    Imported models live in ``models_dir()`` and override a bundled file with
+    the same file name, id, or radio identification.
+    """
+    directory = models_dir()
+    problems: list[str] = []
+    entries = _load_model_dir(directory, problems)
+    bundled = bundled_models_dir()
+    if bundled is not None:
+        user_files = {entry["file"] for entry in entries}
+        user_ids = {entry["id"] for entry in entries}
+        user_idents = {entry["ident"] for entry in entries if entry.get("ident") is not None}
+        bundled_entries = []
+        for entry in _load_model_dir(bundled, problems):
+            if entry["file"] in user_files or entry["id"] in user_ids:
+                continue
+            if entry.get("ident") is not None and entry["ident"] in user_idents:
+                continue
+            bundled_entries.append(entry)
+        entries = bundled_entries + entries
     return {
         "directory": directory,
         "display_dir": _display_dir(directory),
         "entries": entries,
         "problems": problems,
-        "files": files,
+        "files": [entry["file"] for entry in entries],
     }
 
 
@@ -400,7 +445,11 @@ def save_model_file(doc, filename: str | None = None) -> dict:
     existing = load_catalog()
     if entry.get("ident") is not None:
         for other in existing["entries"]:
-            if other.get("ident") == entry["ident"] and other["file"] != target.name:
+            if (
+                other.get("ident") == entry["ident"]
+                and other["file"] != target.name
+                and (directory / other["file"]).exists()
+            ):
                 raise ModelError(
                     f"Local model file {other['file']} already uses identification "
                     f"{entry['ident_hex']}. Remove or update that file first."

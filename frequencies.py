@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent
-AIRPORTS_FILE = ROOT / "data" / "us_airports.json"
+AIRPORTS_FILE = pathlib.Path(os.environ.get("RADIO_ACTIVE_DATA_DIR") or (ROOT / "data")) / "us_airports.json"
 
 GMRS_SIMPLEX = [
     (1, 462.5625), (2, 462.5875), (3, 462.6125), (4, 462.6375),

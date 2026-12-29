@@ -1,10 +1,10 @@
 ![Radio-Active — Programming facility for Linux / Android, created by N4ZXI](static/splash.webp)
 
-# Radio-Active for Linux (Beta)
+# Radio-Active for Linux and Android (Beta)
 
-> **Beta software.** Radio-Active is in beta. Only a limited set of radios has been tested so far, and that set is growing. Ready models have a real driver; reference models are listed for future support and cannot be read or written yet. The current beta runs on Linux as a local web app. An Android APK is not available yet.
+> **Beta software.** Radio-Active is in beta. Only a limited set of radios has been tested so far, and that set is growing. Ready models have a real driver; reference models are listed for future support and cannot be read or written yet. The current beta runs as a Linux web app and as a sideloadable Android APK. The Android USB bridge was tested with a physical TIDRADIO TD-H3 (Unlocked) over a CH340 USB OTG cable.
 
-Linux workbench for programmable radios. A local web app for programming radios from Linux. It supports the TIDRADIO TD-H3 (stock firmware) with a built-in driver, and it uses the CHIRP package installed on your system as a real driver engine for the CHIRP-supported clone radios listed below. Plug in the USB programming cable, open the app in your browser, and read, edit, write, and verify the radio.
+Radio workbench for programmable radios. A local web app for programming radios from Linux or an Android tablet. It supports the TIDRADIO TD-H3 (stock firmware) with a built-in driver, and on Linux it uses the CHIRP package installed on your system as a real driver engine for the CHIRP-supported clone radios listed below. Plug in the USB programming cable, open the app, and read, edit, write, and verify the radio.
 
 ## Download and run
 
@@ -30,9 +30,75 @@ This opens `http://127.0.0.1:8765/` in your browser. Keep the terminal open whil
 
 On Linux desktops, `./tools/install_desktop_shortcut.sh` creates a desktop shortcut that starts the app and opens it in your browser.
 
+## Android app (APK)
+
+The Android app shows the same web interface in a WebView and runs the Flask server on the tablet at `127.0.0.1` (loopback only). It includes the built-in TD-H3 driver and a native USB-host bridge for the CH340/CH341 programming cable. The CHIRP package is not included on Android, so CHIRP-backed models are hidden there.
+
+A release-signed build is at `dist/radio-active-0.2.0.apk`. To build from source you need JDK 17 or newer, Android SDK platform 34 with build-tools 34, and Python 3.12.
+
+Debug build (uses the debug key):
+
+```bash
+cd android
+./gradlew assembleDebug
+```
+
+Release build (uses the release key; see **Release signing** below):
+
+```bash
+cd android
+./gradlew assembleRelease
+```
+
+The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk` and the release APK to `android/app/build/outputs/apk/release/app-release.apk`. `android/local.properties` must point to your Android SDK (`sdk.dir=...`). The first build downloads Gradle, Chaquopy, and the Python packages, so it needs internet access; later builds use the Gradle cache.
+
+Install it on a tablet with USB debugging enabled:
+
+```bash
+adb install -r dist/radio-active-0.2.0.apk
+```
+
+Or copy the APK to the tablet and open it to sideload.
+
+To use a TIDRADIO TD-H3:
+
+1. Connect the radio with the CH340 programming cable and a USB-C OTG adapter, then switch the radio on.
+2. Open **Radio-Active**. If the cable is attached, Android asks for USB access the first time; tap **Allow**.
+3. Tap **Continue to Radio-Active**, then **Detect Radio**.
+
+Android notes:
+
+- **Save Config**, **Save Layout**, **Save Model Template**, and CSV exports go to `Downloads/Radio-Active/` on Android 10 and newer, and to the app's Downloads folder on older versions. If the same name exists, Android adds ` (1)` to the new file.
+- Local model files you import are kept in the app's private `models` folder and are not overwritten when the app starts or updates. Bundled models are updated with each APK.
+- At startup the app checks GitHub Releases for a newer APK. If one is available, it offers to download and install it. Android shows its own install confirmation, and may show a Play Protect prompt or ask for your screen lock. Choose **Later** to keep using the current version. Use `adb install -r` to install an APK by hand.
+- Detection and radio read/write stay offline. ZIP, Local FM, and Local Air lookups still need internet access.
+- Release builds are signed with the release key; debug builds use the debug key. Android only installs an update signed with the same key as the installed app. Use the release-signed APK for published updates.
+
+### Release signing
+
+Release builds read the signing key from `android/keystore.properties` and the keystore file it names (default `android/keystore/radio-active-release.jks`). Both are gitignored and excluded from source archives made by `tools/package_release.sh`. The properties file has these entries:
+
+```properties
+storeFile=keystore/radio-active-release.jks
+storePassword=...
+keyAlias=radio-active
+keyPassword=...
+```
+
+`./gradlew assembleRelease` stops with an error if `android/keystore.properties` or the keystore file is missing. Keep the keystore and password safe and use the same key for every release. If you lose the key, users must uninstall the app before they can install a new APK. The local release certificate SHA-256 fingerprint is `6F:C7:F2:13:1D:1B:C6:9F:EF:EB:E0:25:B5:8A:14:8E:E9:94:65:09:6A:97:14:88:23:13:54:BA:E8:60:C3:7F`.
+
 ### Automatic updates
 
 Each time `./run.sh` starts, Radio-Active checks GitHub Releases for a newer version. If one exists, it downloads it and updates the app before the server starts. If the computer is offline or the check fails, the current version starts normally. To skip the check, run `RADIO_ACTIVE_NO_UPDATE=1 ./run.sh`. The update check needs internet access only at startup; radio detection, local models, editing, and radio read/write stay offline.
+
+The Android app checks the same GitHub Releases list at startup and offers to download and install a newer APK. It only offers a release that has an `.apk` asset. To publish an Android update, create a GitHub release with a tag in the `vX.Y.Z` or `X.Y.Z` form and attach an APK built with `versionName` `X.Y.Z` and a higher `versionCode` than the installed app:
+
+```bash
+cd android
+./gradlew assembleRelease -PappVersion=X.Y.Z -PappVersionCode=N
+```
+
+Attach the resulting `android/app/build/outputs/apk/release/app-release.apk` to the GitHub release. It must be signed with the same release key as the installed app. The app checks the downloaded APK for the right package name, matching version, and a newer `versionCode` before it opens Android's installer. Android then checks the signing key against the installed app. If the tablet is offline or the check fails, Radio-Active starts normally with no message. For a local update test, `-PupdateApiUrl=http://127.0.0.1:8766/releases.json -PallowLocalUpdateUrl=true` builds a release APK that accepts a loopback HTTP test server; do not use these flags for published builds.
 
 To try the complete interface without a radio connected:
 
@@ -42,7 +108,7 @@ To try the complete interface without a radio connected:
 
 ## Requirements
 
-- Linux.
+- Linux, or an Android tablet for the APK (see **Android app (APK)** above).
 - Python 3.10 or newer with `venv` (on Debian or Ubuntu: `sudo apt install python3 python3-venv`).
 - `run.sh` creates `.venv/` and installs Flask, pyserial, and requests from `requirements.txt`.
 - CHIRP for CHIRP-backed radios (on Debian or Ubuntu: `sudo apt install chirp`). The built-in TD-H3 driver works without CHIRP. Without CHIRP, CHIRP-backed model files report a model error.
@@ -205,6 +271,7 @@ Local Air and Local FM need your ZIP code. The app geocodes it with Zippopotam.u
 - Radio memory image is 8192 bytes with 199 channel slots at the stock TD-H3 addresses.
 - The app refuses transmits outside the detected variant's TX coverage and refuses TX on airband frequencies. If the radio is a GMRS variant, channels 31–54 are limited to GMRS frequencies by the driver. Follow your local radio regulations; a GMRS license is required for GMRS transmit in the United States.
 - Write validation is strict; read-back verification is byte-for-byte. Do not unplug the radio or close the terminal during a write.
+- Android uses a built-in USB-host bridge (`UsbSerialBridge.java`) for CH340 (`1a86:7523`) and CH341 (`1a86:5523`) cables. It was tested with a stock TIDRADIO TD-H3 (Unlocked) for detection, full read, and Write & Verify. CHIRP-backed models are not available in the APK.
 
 ## Development
 
@@ -218,6 +285,9 @@ Local Air and Local FM need your ZIP code. The app geocodes it with Zippopotam.u
 - `tools/build_models.py` — rebuilds the reference model files.
 - `frequencies.py` — GMRS, MURS, Ham, weather, and airport channel libraries.
 - `stations.py` — ZIP geocoding, FCC FM lookup/cache, local airports.
+- `android_serial.py` — Python wrapper that gives the TD-H3 driver serial access through the Android USB bridge.
+- `android_bootstrap.py` — starts the loopback Flask server inside the Android app and sets the local and bundled model folders.
+- `android/` — Android project (Chaquopy, WebView, CH340 USB-host bridge, file-save bridge, icon). The Gradle build stages `static/`, `data/`, and `models/` into the APK. The app keeps user models apart from the bundled model copies.
 - `static/` — browser interface (plain HTML, CSS, JavaScript).
 - `data/us_airports.json` — bundled airport and frequency data from OurAirports (public domain), rebuilt with `tools/build_airports.py`.
 
@@ -236,12 +306,15 @@ Protocol and memory layout were implemented with reference to CHIRP's TD-H3 driv
 - The serial protocol was also tested against a PTY TD-H3 emulator.
 - Auto-update was tested with a copy of the app at an older version: startup found the newer GitHub release, downloaded it, verified its version and Python files, and replaced the app files.
 - The FM single-slot rule (104.7 MHz Q105) is implemented in the API and UI; no one-slot radio was available for a physical test.
+- Android APK: the debug build was installed on a Samsung SM-X210 tablet (Android 16) with a stock TIDRADIO TD-H3 (Unlocked, `P31183`) on a CH340 USB OTG cable (`1a86:7523`). The app asked for USB access, auto-detected the radio, and read all 199 channel slots (120 active), 80 settings, and 9 filled FM presets (8192 bytes). **Write & Verify** wrote the full image and verified the read-back with 0 mismatches in about 16–17 seconds; the same flow passed from the on-screen **Write & Verify** button. A reversible test channel (`RA-TEST`, RX 162.400 MHz) in slot 121 survived a fresh read, and restoring the original image produced the exact original SHA-256 (`3d813cdb…`). Earlier test builds were debug-signed; the release APK is now signed with the release key (`6fc7f213…`). Save Config, Save Layout, and CSV export were verified in `Downloads/Radio-Active/` (`/sdcard/Download/Radio-Active/`), with valid JSON/CSV content and MediaStore entries. After the USB and file-save bridge review, the rebuilt APK was installed and tested on the same tablet: detection, full read (199 slots, 120 active), **Write & Verify** (8192 bytes, 0 mismatches in 16.1 s), and all three exports passed. A test local model stayed in the user models folder after an app restart, and old bundled copies were removed from that folder; the test model was removed afterwards. Android auto-update was tested with release-signed builds: a release-signed 0.2.0 base APK installed on the tablet offered a release-signed 0.2.1 test APK (versionCode 3), downloaded it, passed the app-install permission flow and Play Protect verification, and completed the Android install after the on-screen **Update** tap. The app restarted as version 0.2.1; the installed APK matched the test APK's SHA-256 (`bb5ef563…`) and the release certificate (`6fc7f213…`). The restarted app loaded the web UI, detected the TD-H3 on `android-usb`, and logged `No newer APK release found (installed 0.2.1)`. Switching from the debug key to the release key required uninstalling the old app, so its private test data was cleared; exported files in `Downloads/Radio-Active/` remained. The release-signed source build is `dist/radio-active-0.2.0.apk`.
 
 ### Checks
 
 ```bash
-.venv/bin/python -m py_compile app.py updater.py h3.py layout.py models.py chirp_bridge.py frequencies.py stations.py
+.venv/bin/python -m py_compile app.py updater.py h3.py layout.py models.py chirp_bridge.py frequencies.py stations.py android_bootstrap.py android_serial.py
 node --check static/app.js
+cd android && ./gradlew assembleDebug
+cd android && ./gradlew assembleRelease
 ```
 
 You can reset the demo at any time by restarting `./run.sh --demo`.

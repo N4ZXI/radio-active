@@ -1232,6 +1232,42 @@ function csvCell(value) {
   return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 
+function bytesToBase64(bytes) {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+// Save a text file.  In the Android app, the native bridge writes it to Downloads.
+// Returns false when the Android bridge reports that the file was not saved.
+function saveTextFile(filename, mimeType, text) {
+  if (window.AndroidApp && typeof window.AndroidApp.saveFile === "function") {
+    try {
+      return window.AndroidApp.saveFile(
+        filename,
+        mimeType,
+        bytesToBase64(new TextEncoder().encode(text))
+      ) === true;
+    } catch (err) {
+      console.error("Could not save file", err);
+      return false;
+    }
+  }
+  const blob = new Blob([text], { type: mimeType + (mimeType.startsWith("text/") ? ";charset=utf-8" : "") });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return true;
+}
+
 function exportCsv() {
   if (!APP.data) return;
   const headers = ["Slot", "RX MHz", "TX MHz", "Name", "TX Tone", "RX Tone", "Mode", "Power", "Skip", "PTT ID", "Busy Lock", "Freq Hop"];
@@ -1253,15 +1289,11 @@ function exportCsv() {
     ]);
   });
   const csv = rows.map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `h3-channels-${new Date().toISOString().slice(0, 10)}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  if (!saveTextFile(`h3-channels-${new Date().toISOString().slice(0, 10)}.csv`, "text/csv", csv)) {
+    showBanner("error", "Could not export CSV", "The channel list file could not be saved. Check the file permission or free space and try again.");
+    toast("Could not export the channel list.", "error");
+    return;
+  }
   toast("Channel list exported as a CSV spreadsheet.", "success");
 }
 
@@ -1856,15 +1888,7 @@ function applyLoadedState(state, { dirty = false } = {}) {
 }
 
 function downloadJson(filename, docObject) {
-  const blob = new Blob([JSON.stringify(docObject, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  return saveTextFile(filename, "application/json", JSON.stringify(docObject, null, 2));
 }
 
 function readJsonFile(file) {
@@ -1922,7 +1946,11 @@ async function saveConfigFile() {
   setBusy(true, "Saving radio configuration…", "Encoding channels, settings, VFOs and FM presets into one complete file.");
   try {
     const res = await api("/api/config/save", { method: "POST", body: JSON.stringify({ state: APP.data }) });
-    downloadJson(res.filename, res.document);
+    if (!downloadJson(res.filename, res.document)) {
+      showBanner("error", "Could not save configuration", "The file could not be written to Downloads/Radio-Active.");
+      toast("Could not save configuration.", "error");
+      return;
+    }
     showBanner("success", "Radio configuration saved", `${res.filename} contains all channels, settings, VFOs, FM presets and the full EEPROM image.`);
     toast("Radio configuration saved.", "success");
   } catch (err) {
@@ -1939,7 +1967,11 @@ async function saveLayoutFile() {
   setBusy(true, "Saving channel layout…", "Collecting active channels only into a portable layout file.");
   try {
     const res = await api("/api/layout/save", { method: "POST", body: JSON.stringify({ state: APP.data }) });
-    downloadJson(res.filename, res.document);
+    if (!downloadJson(res.filename, res.document)) {
+      showBanner("error", "Could not save channel layout", "The file could not be written to Downloads/Radio-Active.");
+      toast("Could not save channel layout.", "error");
+      return;
+    }
     const count = res.document.channel_count || 0;
     showBanner("success", "Channel layout saved", `${res.filename} contains ${count} active channel(s) and no radio settings. Import it on another radio to convert and fit it.`);
     toast("Channel layout saved.", "success");
@@ -2004,7 +2036,11 @@ async function saveModelTemplate() {
   if (APP.busy || APP.detecting) return;
   try {
     const res = await api("/api/models/template", { method: "POST", body: "{}" });
-    downloadJson(res.filename, res.document);
+    if (!downloadJson(res.filename, res.document)) {
+      showBanner("error", "Could not save model template", "The file could not be written to Downloads/Radio-Active.");
+      toast("Could not save model template.", "error");
+      return;
+    }
     showBanner("success", "Model template saved", `${res.filename} has the local model template and observed USB details. Edit it, then load it with Load Model File or copy it into the models folder.`);
     toast("Model template saved.", "success");
   } catch (err) {

@@ -15,6 +15,8 @@ import time
 
 import serial
 
+import android_serial
+
 LOG = logging.getLogger(__name__)
 
 BAUD_RATE = 38400
@@ -111,6 +113,11 @@ class UnsupportedRadioIdent(RadioError):
 
 
 def _open_serial(port: str) -> serial.Serial:
+    if android_serial.is_android_port(port):
+        try:
+            return android_serial.open_port(port, BAUD_RATE, timeout=0.25, write_timeout=1.5)
+        except android_serial.AndroidSerialError as exc:
+            raise RadioError(str(exc)) from exc
     try:
         return serial.Serial(
             port,

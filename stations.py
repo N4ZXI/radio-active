@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import re
 import time
@@ -12,7 +13,7 @@ import requests
 from frequencies import local_air_channels
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-CACHE_FILE = ROOT / "cache" / "fm_stations.json"
+CACHE_FILE = pathlib.Path(os.environ.get("RADIO_ACTIVE_CACHE_DIR") or (ROOT / "cache")) / "fm_stations.json"
 CACHE_TTL_SECONDS = 30 * 24 * 3600
 
 ZIP_URL = "https://api.zippopotam.us/us/{zip}"

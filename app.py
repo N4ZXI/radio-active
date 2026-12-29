@@ -20,6 +20,7 @@ import serial
 from serial.tools import list_ports
 from flask import Flask, jsonify, request, send_from_directory
 
+import android_serial
 import chirp_bridge
 import frequencies
 import h3
@@ -28,9 +29,9 @@ import models
 import stations
 
 APP_VERSION = "0.2.0"
-ROOT = pathlib.Path(__file__).resolve().parent
-BACKUP_DIR = ROOT / "backups"
-STATIC_DIR = ROOT / "static"
+ROOT = pathlib.Path(os.environ.get("RADIO_ACTIVE_ROOT") or pathlib.Path(__file__).resolve().parent)
+BACKUP_DIR = pathlib.Path(os.environ.get("RADIO_ACTIVE_BACKUP_DIR") or (ROOT / "backups"))
+STATIC_DIR = pathlib.Path(os.environ.get("RADIO_ACTIVE_STATIC_DIR") or (ROOT / "static"))
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 LOG = logging.getLogger("h3programmer")
@@ -152,6 +153,11 @@ def candidate_ports() -> list[str]:
             if device not in seen:
                 found.append((2, device, "USB serial"))
                 seen.add(device)
+    for item in android_serial.list_ports():
+        device = item["device"]
+        if device not in seen:
+            found.append((0, device, item.get("description") or "Android USB serial"))
+            seen.add(device)
     found.sort(key=lambda item: (item[0], item[1]))
     return [device for _p, device, _d in found]
 
@@ -173,6 +179,21 @@ def port_summaries() -> list[dict]:
             "hwid": info.hwid or "",
             "vid": f"{info.vid:04x}" if info.vid is not None else None,
             "pid": f"{info.pid:04x}" if info.pid is not None else None,
+        })
+    for item in android_serial.list_ports():
+        device = item["device"]
+        if device in seen:
+            continue
+        seen.add(device)
+        result.append({
+            "device": device,
+            "description": item.get("description") or "Android USB serial",
+            "manufacturer": "QinHeng Electronics",
+            "product": "CH341 USB serial" if item.get("pid") == "5523" else "CH340 USB serial",
+            "serial_number": "",
+            "hwid": item.get("hwid") or "",
+            "vid": item.get("vid"),
+            "pid": item.get("pid"),
         })
     for device in candidate_ports():
         if device in seen:
