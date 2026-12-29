@@ -1,4 +1,8 @@
-# Radio-Active for Linux
+![Radio-Active — Programming facility for Linux / Android, created by N4ZXI](static/splash.webp)
+
+# Radio-Active for Linux (Beta)
+
+> **Beta software.** Radio-Active is in beta. Only a limited set of radios has been tested so far, and that set is growing. Ready models have a real driver; reference models are listed for future support and cannot be read or written yet. The current beta runs on Linux as a local web app. An Android APK is not available yet.
 
 Linux workbench for programmable radios. A local web app for programming radios from Linux. It supports the TIDRADIO TD-H3 (stock firmware) with a built-in driver, and it uses the CHIRP package installed on your system as a real driver engine for the CHIRP-supported clone radios listed below. Plug in the USB programming cable, open the app in your browser, and read, edit, write, and verify the radio.
 
@@ -23,6 +27,12 @@ cd radio-active
 ```
 
 This opens `http://127.0.0.1:8765/` in your browser. Keep the terminal open while you use the app.
+
+On Linux desktops, `./tools/install_desktop_shortcut.sh` creates a desktop shortcut that starts the app and opens it in your browser.
+
+### Automatic updates
+
+Each time `./run.sh` starts, Radio-Active checks GitHub Releases for a newer version. If one exists, it downloads it and updates the app before the server starts. If the computer is offline or the check fails, the current version starts normally. To skip the check, run `RADIO_ACTIVE_NO_UPDATE=1 ./run.sh`. The update check needs internet access only at startup; radio detection, local models, editing, and radio read/write stay offline.
 
 To try the complete interface without a radio connected:
 
@@ -200,6 +210,7 @@ Local Air and Local FM need your ZIP code. The app geocodes it with Zippopotam.u
 
 - `h3.py` — serial protocol, EEPROM layout, channel/settings/FM/coverage codec, radio model definitions.
 - `app.py` — Flask API, radio manager, detection, backups, save/load endpoints, demo mode.
+- `updater.py` — checks GitHub Releases at startup and updates the app before it starts.
 - `layout.py` — portable layout cleaning and channel conversion for another supported radio model.
 - `chirp_bridge.py` — bridge to the installed CHIRP clone drivers: probe, download/upload image, and convert channels and settings.
 - `models.py` — offline local model catalog, validation, and model templates.
@@ -223,12 +234,13 @@ Protocol and memory layout were implemented with reference to CHIRP's TD-H3 driv
 - CHIRP bridge: 14 ready models load with no catalog problems. Synthetic image round-trips passed for UV-5R, BF-F8HP, UV-82, TH-UV88, AT-778UV and TD-H8 variants (channel, tone, name and power data). UV-5R and AT-778UV settings changes round-trip through the CHIRP driver. DB25-G and Kenwood TK-270G need a real radio image because those CHIRP drivers read band/ident data from the image.
 - The CHIRP-backed models were not tested on physical radios here. The connected `/dev/ttyUSB0` (CH340) did not answer the TD-H3, TD-H8, UV-5R or DB25-G probes during this session. Read and write still need a test with the real radio models.
 - The serial protocol was also tested against a PTY TD-H3 emulator.
+- Auto-update was tested with a copy of the app at an older version: startup found the newer GitHub release, downloaded it, verified its version and Python files, and replaced the app files.
 - The FM single-slot rule (104.7 MHz Q105) is implemented in the API and UI; no one-slot radio was available for a physical test.
 
 ### Checks
 
 ```bash
-.venv/bin/python -m py_compile app.py h3.py layout.py models.py chirp_bridge.py frequencies.py stations.py
+.venv/bin/python -m py_compile app.py updater.py h3.py layout.py models.py chirp_bridge.py frequencies.py stations.py
 node --check static/app.js
 ```
 

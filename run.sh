@@ -12,6 +12,11 @@ if ! python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) e
   exit 1
 fi
 
+# Update the app before it starts. Set RADIO_ACTIVE_NO_UPDATE=1 to skip this.
+if [ "${RADIO_ACTIVE_NO_UPDATE:-0}" != "1" ] && [ -f updater.py ]; then
+  python3 updater.py || true
+fi
+
 if [ ! -x .venv/bin/python ]; then
   if command -v uv >/dev/null 2>&1; then
     uv venv --quiet .venv

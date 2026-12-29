@@ -526,6 +526,42 @@ select.field-control { appearance: none; -webkit-appearance: none; padding-right
 .toast.leaving { opacity: 0; transform: translateY(6px); transition: all .2s ease; }
 @keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
+/* ============================== Startup splash & beta ============================== */
+.startup-splash-open { overflow: hidden; }
+.beta-badge {
+  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid rgba(244, 161, 19, .55); background: rgba(244, 161, 19, .16);
+  color: #ffcc66; font-size: 10.5px; font-weight: 760; letter-spacing: .08em;
+  text-transform: uppercase; line-height: 1.5;
+}
+.beta-badge-header { margin-left: 5px; padding: 1px 6px; font-size: 9px; vertical-align: 1px; }
+.startup-splash {
+  position: fixed; inset: 0; z-index: 500; display: grid; place-items: center;
+  padding: 18px 16px; overflow-y: auto; color: #fff;
+  background:
+    radial-gradient(900px 400px at 50% 20%, rgba(22, 181, 159, .22), transparent 65%),
+    rgba(5, 11, 22, .97);
+}
+.startup-splash[hidden] { display: none !important; }
+.startup-splash-inner {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  width: 100%; max-width: 760px; text-align: center;
+}
+.startup-splash-image {
+  display: block; height: auto;
+  width: min(50vw, 88.8889vh); max-width: 50vw; max-height: 50vh;
+  border: 1px solid rgba(127, 219, 201, .28); border-radius: 14px;
+  background: #081422;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .05);
+}
+.startup-splash-title {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px;
+  margin: 6px 0 0; font-size: 20px; font-weight: 760; letter-spacing: -.02em;
+}
+.startup-splash-text { margin: 0; max-width: 620px; color: #b9c9de; font-size: 13.5px; line-height: 1.5; }
+.startup-splash-continue { margin-top: 4px; min-width: 220px; padding: 11px 20px; font-size: 14px; }
+.startup-splash-hint { color: #7f93ad; font-size: 11.5px; }
+
 /* ============================== Splash screen ============================== */
 body.splash-mode .tab-panel { display: none !important; }
 .btn-home { padding: 8px 10px; }

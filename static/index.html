@@ -5,9 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>Radio-Active</title>
-  <link rel="stylesheet" href="/static/styles.css?v=5">
+  <link rel="stylesheet" href="/static/styles.css?v=6">
 </head>
-<body class="splash-mode">
+<body class="splash-mode startup-splash-open">
+  <div id="startupSplash" class="startup-splash" role="dialog" aria-modal="true" aria-labelledby="startupSplashTitle">
+    <div class="startup-splash-inner">
+      <img class="startup-splash-image" src="/static/splash.webp" width="1600" height="900" alt="Radio-Active — Programming facility for Linux / Android, created by N4ZXI" decoding="async">
+      <h2 id="startupSplashTitle" class="startup-splash-title"><span class="beta-badge">Beta</span> Radio-Active is in beta</h2>
+      <p class="startup-splash-text">Only a limited set of radios has been tested so far, and that set is growing. Check the supported-radio list before you connect a radio.</p>
+      <button id="startupSplashContinue" class="btn btn-primary startup-splash-continue" type="button">Continue to Radio-Active</button>
+      <span class="startup-splash-hint">Click anywhere or press any key to continue</span>
+    </div>
+  </div>
+
   <header class="topbar">
     <div class="brand">
       <div class="brand-mark" aria-hidden="true">
@@ -20,7 +30,7 @@
         </svg>
       </div>
       <div class="brand-text">
-        <h1>Radio-Active</h1>
+        <h1>Radio-Active <span class="beta-badge beta-badge-header" title="Beta software">Beta</span></h1>
         <p>Linux workbench for programmable radios</p>
       </div>
       <div id="headerRadio" class="header-radio" hidden title="Detected radio">
@@ -91,10 +101,11 @@
           <div>
             <div class="splash-kicker-row">
               <div class="card-kicker">LINUX RADIO WORKBENCH</div>
+              <span class="beta-badge">Beta</span>
               <span id="appVersion" class="splash-version" hidden></span>
             </div>
             <h2 id="splashTitle">Radio-Active</h2>
-            <p>Read, edit, save and clone configurations for programmable radios. Nothing is read from the radio until you choose.</p>
+            <p>Beta: radio testing is limited for now, but growing. Read, edit, save and clone configurations for programmable radios. Nothing is read from the radio until you choose.</p>
           </div>
         </div>
 
@@ -471,6 +482,6 @@
   <datalist id="toneList"></datalist>
   <input id="configFileInput" type="file" accept=".json,.h3cfg,application/json" hidden>
   <input id="layoutFileInput" type="file" accept=".json,.h3cfg,application/json" hidden>
-  <script src="/static/app.js?v=5"></script>
+  <script src="/static/app.js?v=6"></script>
 </body>
 </html>

@@ -2191,6 +2191,7 @@ function cacheDom() {
   [
     "banner", "readBtn", "writeBtn", "dirtyBadge", "connPill", "connText", "statusMessage",
     "mainTabs", "topActions", "homeBtn", "saveConfigBtn", "saveLayoutBtn", "headerRadio", "headerRadioText",
+    "startupSplash", "startupSplashContinue",
     "splashScreen", "appVersion", "splashDetect", "splashDetectIcon", "splashDetectTitle", "splashDetectText", "splashDetectBtn",
     "splashReadBtn", "splashLoadConfigBtn", "splashLoadLayoutBtn", "configFileInput", "layoutFileInput",
     "splashPorts", "splashBrandSelect", "splashModelSelect", "splashModelHint", "splashModelsText", "splashLoadModelBtn", "splashTemplateBtn", "modelFileInput",
@@ -2212,6 +2213,24 @@ function cacheDom() {
 }
 
 function bindEvents() {
+  // Startup splash: closes on click, button, or key
+  if (dom.startupSplash) {
+    function onStartupSplashKey(e) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (["Shift", "Control", "Alt", "Meta", "Tab"].includes(e.key)) return;
+      e.preventDefault();
+      closeStartupSplash();
+    }
+    function closeStartupSplash() {
+      if (dom.startupSplash.hidden) return;
+      dom.startupSplash.hidden = true;
+      document.body.classList.remove("startup-splash-open");
+      document.removeEventListener("keydown", onStartupSplashKey);
+    }
+    dom.startupSplash.addEventListener("click", closeStartupSplash);
+    document.addEventListener("keydown", onStartupSplashKey);
+  }
+
   // Tabs
   $$(".tab").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
 
@@ -2454,6 +2473,9 @@ async function bootstrap() {
   cacheDom();
   buildToneOptions();
   bindEvents();
+  if (dom.startupSplashContinue && dom.startupSplash && !dom.startupSplash.hidden) {
+    dom.startupSplashContinue.focus({ preventScroll: true });
+  }
   const savedZip = getZip();
   dom.zipInputCh.value = savedZip;
   dom.zipInputFm.value = savedZip;

@@ -18,7 +18,7 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/$name"
 
 files=(
-  app.py chirp_bridge.py frequencies.py h3.py layout.py models.py stations.py
+  app.py updater.py chirp_bridge.py frequencies.py h3.py layout.py models.py stations.py
   run.sh requirements.txt README.md .gitignore
   static data models tools
 )
