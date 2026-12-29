@@ -21,7 +21,7 @@ files=(
   app.py updater.py chirp_bridge.py frequencies.py h3.py layout.py models.py stations.py
   android_bootstrap.py android_serial.py
   run.sh requirements.txt README.md .gitignore
-  static data models tools android
+  static data models tools android vendor
 )
 
 cp -a "${files[@]}" "$tmp/$name/"

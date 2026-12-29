@@ -324,13 +324,14 @@ def _load_model_file(path: pathlib.Path, problems: list[str]) -> dict | None:
         return None
     if isinstance(doc, dict) and doc.get("format") == TEMPLATE_FORMAT:
         return None
-    if (
-        os.environ.get("RADIO_ACTIVE_SKIP_CHIRP") == "1"
-        and isinstance(doc, dict)
-        and doc.get("driver") == "chirp"
-    ):
-        # The Android app has no CHIRP package; hide those entries cleanly.
-        return None
+    if isinstance(doc, dict) and doc.get("driver") == "chirp":
+        if os.environ.get("RADIO_ACTIVE_SKIP_CHIRP") == "1" or not chirp_bridge.is_available():
+            # No CHIRP package on this system; hide those entries cleanly.
+            return None
+        chirp_driver = str(doc.get("chirp_driver") or "").strip()
+        if chirp_bridge.using_bundled() and chirp_driver not in chirp_bridge.driver_names():
+            # The APK bundles only the AnyTone driver; hide other CHIRP models.
+            return None
     try:
         return _normalize(doc, path.name)
     except ModelError as exc:

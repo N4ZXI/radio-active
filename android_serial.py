@@ -71,15 +71,34 @@ class AndroidSerial:
         self.timeout = timeout
         self.write_timeout = write_timeout
         self.is_open = True
+        self._pending = bytearray()
 
     def _ensure_open(self) -> None:
         if not self.is_open:
             raise AndroidSerialError("Android USB serial port is closed.")
 
+    def inWaiting(self) -> int:
+        """Return the number of bytes waiting to be read (pyserial API)."""
+        self._ensure_open()
+        if self._pending:
+            return len(self._pending)
+        try:
+            encoded = self._bridge.readBase64(0, 64)
+        except Exception as exc:
+            raise AndroidSerialError(f"USB read failed: {exc}") from exc
+        if encoded:
+            self._pending.extend(base64.b64decode(str(encoded)))
+        return len(self._pending)
+
     def read(self, size: int = 1) -> bytes:
         self._ensure_open()
         if size <= 0:
             return b""
+        if self._pending:
+            take = min(size, len(self._pending))
+            data = bytes(self._pending[:take])
+            del self._pending[:take]
+            return data
         try:
             encoded = self._bridge.readBase64(int(max(0.0, float(self.timeout)) * 1000), int(size))
         except Exception as exc:
@@ -117,6 +136,7 @@ class AndroidSerial:
 
     def reset_input_buffer(self) -> None:
         self._ensure_open()
+        self._pending.clear()
         try:
             self._bridge.flushInput()
         except Exception as exc:

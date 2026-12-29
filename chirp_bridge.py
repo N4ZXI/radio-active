@@ -18,14 +18,22 @@ import sys
 
 import serial
 
+import android_serial
+
 LOG = logging.getLogger(__name__)
 
 CHIRP_PATHS = (
     "/usr/lib/python3/dist-packages",
     "/usr/local/lib/python3/dist-packages",
 )
+# Bundled copy of the CHIRP core and the AnyTone AT-778UV/AT-778UVII driver.
+# Android has no system CHIRP package, so the app ships these files in the APK.
+BUNDLED_CHIRP_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "vendor"
+)
 _CONST = None
 _DIRECTORY = None
+_CHIRP_FILE = ""
 
 
 class ChirpError(Exception):
@@ -58,7 +66,7 @@ class ChirpNoResponse(ChirpError):
 
 
 def _load() -> None:
-    global _CONST, _DIRECTORY
+    global _CONST, _DIRECTORY, _CHIRP_FILE
     if _DIRECTORY is not None:
         return
     for path in CHIRP_PATHS:
@@ -66,12 +74,26 @@ def _load() -> None:
             sys.path.append(path)
     try:
         from chirp import chirp_common, directory, errors, memmap, settings  # noqa: F401
+    except Exception:
+        # No system CHIRP package (Android). Use the bundled copy in vendor/.
+        if os.path.isdir(BUNDLED_CHIRP_PATH) and BUNDLED_CHIRP_PATH not in sys.path:
+            sys.path.insert(0, BUNDLED_CHIRP_PATH)
+        try:
+            from chirp import chirp_common, directory, errors, memmap, settings  # noqa: F401
+        except Exception as exc:  # pragma: no cover - depends on bundled files
+            raise ChirpNotAvailable(
+                "CHIRP is not installed on this computer and the bundled CHIRP "
+                f"driver files are missing ({exc})."
+            ) from exc
+    try:
+        import chirp as _chirp
+        _CHIRP_FILE = os.path.abspath(_chirp.__file__)
+    except Exception:
+        _CHIRP_FILE = ""
+    try:
         directory.import_drivers()
-    except Exception as exc:  # pragma: no cover - depends on system packages
-        raise ChirpNotAvailable(
-            "CHIRP is not installed on this computer. Install the 'chirp' package "
-            f"to use the CHIRP protocol drivers ({exc})."
-        ) from exc
+    except Exception as exc:  # pragma: no cover - depends on driver files
+        raise ChirpNotAvailable(f"CHIRP drivers could not be loaded ({exc}).") from exc
     _CONST = {
         "common": chirp_common,
         "errors": errors,
@@ -87,6 +109,16 @@ def is_available() -> bool:
         return True
     except ChirpError:
         return False
+
+
+def using_bundled() -> bool:
+    """True when the bundled vendor/chirp copy is in use (Android)."""
+    try:
+        _load()
+    except ChirpError:
+        return False
+    root = os.path.abspath(BUNDLED_CHIRP_PATH)
+    return bool(_CHIRP_FILE) and _CHIRP_FILE.startswith(root + os.sep)
 
 
 def driver_class(name: str):
@@ -249,8 +281,14 @@ def _open_serial(port: str, baud: int, cls=None) -> serial.Serial:
 
     Some USB programming cables and radio interfaces depend on RTS/DTR or on
     hardware flow control.  CHIRP takes these from the driver class, so the
-    port is configured before it is opened.
+    port is configured before it is opened.  On Android the USB-host bridge
+    replaces the Linux serial port.
     """
+    if android_serial.is_android_port(port):
+        try:
+            return android_serial.open_port(port, int(baud or 9600), timeout=0.1, write_timeout=1.5)
+        except android_serial.AndroidSerialError as exc:
+            raise ChirpError(f"Could not open the Android USB cable: {exc}") from exc
     wants_rts = bool(getattr(cls, "WANTS_RTS", True)) if cls is not None else True
     wants_dtr = bool(getattr(cls, "WANTS_DTR", True)) if cls is not None else True
     hardware_flow = bool(getattr(cls, "HARDWARE_FLOW", False)) if cls is not None else False

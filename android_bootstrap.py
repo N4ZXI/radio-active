@@ -38,7 +38,6 @@ def start(
             "RADIO_ACTIVE_MODELS_DIR": str(models_path),
             "RADIO_ACTIVE_BACKUP_DIR": str(root / "backups"),
             "RADIO_ACTIVE_CACHE_DIR": str(root / "cache"),
-            "RADIO_ACTIVE_SKIP_CHIRP": "1",
             "RADIO_ACTIVE_NO_UPDATE": "1",
         }
         if bundled_models_dir:
@@ -50,7 +49,8 @@ def start(
         import app as radio_app
 
         # Importing app reads the path and platform overrides above.  The
-        # Android app has no demo mode and no CHIRP package.
+        # Android app has no demo mode.  CHIRP drivers come from the bundled
+        # vendor/chirp copy in the APK.
         flask_app = radio_app.create_app(demo=False)
         server = None
         last_error: Exception | None = None

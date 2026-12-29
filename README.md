@@ -32,9 +32,9 @@ On Linux desktops, `./tools/install_desktop_shortcut.sh` creates a desktop short
 
 ## Android app (APK)
 
-The Android app shows the same web interface in a WebView and runs the Flask server on the tablet at `127.0.0.1` (loopback only). It includes the built-in TD-H3 driver and a native USB-host bridge for the CH340/CH341 programming cable. The CHIRP package is not included on Android, so CHIRP-backed models are hidden there.
+The Android app shows the same web interface in a WebView and runs the Flask server on the tablet at `127.0.0.1` (loopback only). It includes the built-in TD-H3 driver, a bundled copy of the CHIRP core and the AnyTone AT-778UV / AT-778UVII driver (`vendor/chirp`), and a native USB-host bridge for the CH340/CH341 programming cable. Other CHIRP-backed models are not bundled on Android, so they are hidden there.
 
-A release-signed build is at `dist/radio-active-0.2.1.apk`. To build from source you need JDK 17 or newer, Android SDK platform 34 with build-tools 34, and Python 3.12.
+A release-signed build is at `dist/radio-active-0.2.2.apk`. To build from source you need JDK 17 or newer, Android SDK platform 34 with build-tools 34, and Python 3.12.
 
 Debug build (uses the debug key):
 
@@ -55,16 +55,16 @@ The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk` 
 Install it on a tablet with USB debugging enabled:
 
 ```bash
-adb install -r dist/radio-active-0.2.1.apk
+adb install -r dist/radio-active-0.2.2.apk
 ```
 
 Or copy the APK to the tablet and open it to sideload.
 
-To use a TIDRADIO TD-H3:
+To use a TIDRADIO TD-H3 or an AnyTone AT-778UV / AT-778UVII:
 
 1. Connect the radio with the CH340 programming cable and a USB-C OTG adapter, then switch the radio on.
 2. Open **Radio-Active**. If the cable is attached, Android asks for USB access the first time; tap **Allow**.
-3. Tap **Continue to Radio-Active**, then **Detect Radio**.
+3. Tap **Continue to Radio-Active**. For an AnyTone, select the AT-778UV or AT-778UVII model, then tap **Detect Radio**.
 
 Android notes:
 
@@ -111,7 +111,7 @@ To try the complete interface without a radio connected:
 - Linux, or an Android tablet for the APK (see **Android app (APK)** above).
 - Python 3.10 or newer with `venv` (on Debian or Ubuntu: `sudo apt install python3 python3-venv`).
 - `run.sh` creates `.venv/` and installs Flask, pyserial, and requests from `requirements.txt`.
-- CHIRP for CHIRP-backed radios (on Debian or Ubuntu: `sudo apt install chirp`). The built-in TD-H3 driver works without CHIRP. Without CHIRP, CHIRP-backed model files report a model error.
+- CHIRP for CHIRP-backed radios (on Debian or Ubuntu: `sudo apt install chirp`). The built-in TD-H3 driver works without CHIRP. The app also ships a bundled copy of the CHIRP core and the AnyTone AT-778UV / AT-778UVII driver in `vendor/chirp`, used on Android and as a fallback on Linux. Other CHIRP-backed model files need the system CHIRP package.
 - A USB programming cable and permission to open its serial port (see below).
 
 ## USB serial permission on Linux

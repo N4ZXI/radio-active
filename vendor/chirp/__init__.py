@@ -1,0 +1,1 @@
+CHIRP_VERSION = "next-20240224"
