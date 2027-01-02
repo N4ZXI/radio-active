@@ -1,0 +1,48 @@
+name: Publish 0.2.4
+
+on:
+  push:
+    paths:
+      - .github/workflows/publish-0.2.4.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download and verify assets
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rel
+          cd /tmp/rel
+          curl -fsSL --max-time 300 -o radio-active-0.2.4.apk https://tmpfiles.org/dl/1798909901.8f3df11e7fc08a54/wMeGfRP5AYMb/radio-active-0.2.4.apk
+          curl -fsSL --max-time 120 -o radio-active-0.2.4.zip https://envs.sh/M9sYF1AY.zip
+          curl -fsSL --max-time 120 -o radio-active-0.2.4.tar.gz https://envs.sh/PRYq26iL.gz
+          printf '%s\n' '3ce67b5f451309798be7a61e6682561e62a051ee88e60d0c0416e76e15ac0a66  radio-active-0.2.4.apk' 'b9d5e0bd6fc5354a13c940dea3112a126edb25f67ad17962cb188d21f800014d  radio-active-0.2.4.zip' '9b66021242546c2830a927b6cd0494b02839a20c862624bf7ee9afac5d901925  radio-active-0.2.4.tar.gz' > sums.txt
+          sha256sum -c sums.txt
+      - name: Commit source and tag
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/src && mkdir -p /tmp/src
+          unzip -q /tmp/rel/radio-active-0.2.4.zip -d /tmp/src
+          (cd /tmp/src/radio-active-0.2.4 && tar cf - .) | tar xf - -C "$GITHUB_WORKSPACE"
+          cd "$GITHUB_WORKSPACE"
+          git rm -q .github/workflows/publish-0.2.4.yml
+          git add -A
+          git -c user.name='Bruce H Orand' -c user.email='206859993+N4ZXI@users.noreply.github.com' commit -q -m 'Publish Radio-Active 0.2.4 beta source' -m 'Load bundled CHIRP drivers by module name so the AnyTone models show on Android.' -m $'🤖 Generated with Freebuff\nCo-Authored-By: Freebuff <noreply@freebuff.com>'
+          git tag -f v0.2.4
+          git push origin HEAD:refs/heads/main --force
+          git push origin refs/tags/v0.2.4 --force
+      - name: Create release and upload assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' 'Radio-Active 0.2.4 beta.' '' 'Android:' '- Fixed the bundled CHIRP driver load. On Android the zipped driver files were skipped, so the app hid every CHIRP model. The Anytone AT-778UV, AT-778UVII and AT-779UV now show in the Anytone list and load as ready models.' '- AT-778UVII uses the bundled AnyTone_778UV_VOX CHIRP driver.' '- Version 0.2.4 (versionCode 6), signed with the same release key.' '' 'Testing:' '- Checked with a simulated bundled Android load: all three AnyTone drivers register and the AT-778UVII model loads as ready (200 channels, 6-character names). Not yet tested on a physical device or radio.' '' 'Assets: signed APK, source zip, source tar.gz.' > /tmp/notes.md
+          gh release create v0.2.4 /tmp/rel/radio-active-0.2.4.apk /tmp/rel/radio-active-0.2.4.zip /tmp/rel/radio-active-0.2.4.tar.gz --repo "$GITHUB_REPOSITORY" --title 'Radio-Active 0.2.4 Beta' --latest --notes-file /tmp/notes.md
