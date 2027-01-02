@@ -21,6 +21,7 @@ def start(
     data_dir: str,
     models_dir: str,
     bundled_models_dir: str = "",
+    bundled_chirp_dir: str = "",
     preferred_port: int = 8765,
 ) -> int:
     global _server, _port
@@ -42,6 +43,8 @@ def start(
         }
         if bundled_models_dir:
             env["RADIO_ACTIVE_BUNDLED_MODELS_DIR"] = str(Path(bundled_models_dir).resolve())
+        if bundled_chirp_dir:
+            env["RADIO_ACTIVE_BUNDLED_CHIRP_DIR"] = str(Path(bundled_chirp_dir).resolve())
         os.environ.update(env)
 
         from werkzeug.serving import make_server

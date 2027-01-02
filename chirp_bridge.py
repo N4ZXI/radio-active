@@ -65,6 +65,14 @@ class ChirpNoResponse(ChirpError):
     """The radio did not answer the CHIRP driver handshake."""
 
 
+def _bundled_chirp_path() -> str:
+    """Folder that holds the bundled ``chirp`` package on real disk."""
+    override = os.environ.get("RADIO_ACTIVE_BUNDLED_CHIRP_DIR")
+    if override and os.path.isdir(os.path.join(override, "chirp")):
+        return os.path.abspath(override)
+    return os.path.abspath(BUNDLED_CHIRP_PATH)
+
+
 def _load() -> None:
     global _CONST, _DIRECTORY, _CHIRP_FILE
     if _DIRECTORY is not None:
@@ -72,12 +80,13 @@ def _load() -> None:
     for path in CHIRP_PATHS:
         if os.path.isdir(path) and path not in sys.path:
             sys.path.append(path)
+    bundled_path = _bundled_chirp_path()
     try:
         from chirp import chirp_common, directory, errors, memmap, settings  # noqa: F401
     except Exception:
         # No system CHIRP package (Android). Use the bundled copy in vendor/.
-        if os.path.isdir(BUNDLED_CHIRP_PATH) and BUNDLED_CHIRP_PATH not in sys.path:
-            sys.path.insert(0, BUNDLED_CHIRP_PATH)
+        if os.path.isdir(bundled_path) and bundled_path not in sys.path:
+            sys.path.insert(0, bundled_path)
         try:
             from chirp import chirp_common, directory, errors, memmap, settings  # noqa: F401
         except Exception as exc:  # pragma: no cover - depends on bundled files
@@ -90,8 +99,7 @@ def _load() -> None:
         _CHIRP_FILE = os.path.abspath(_chirp.__file__)
     except Exception:
         _CHIRP_FILE = ""
-    bundled = bool(_CHIRP_FILE) and _CHIRP_FILE.startswith(
-        os.path.abspath(BUNDLED_CHIRP_PATH) + os.sep)
+    bundled = bool(_CHIRP_FILE) and _CHIRP_FILE.startswith(bundled_path + os.sep)
     try:
         directory.import_drivers()
     except Exception as exc:  # pragma: no cover - depends on driver files
@@ -130,7 +138,7 @@ def using_bundled() -> bool:
         _load()
     except ChirpError:
         return False
-    root = os.path.abspath(BUNDLED_CHIRP_PATH)
+    root = _bundled_chirp_path()
     return bool(_CHIRP_FILE) and _CHIRP_FILE.startswith(root + os.sep)
 
 

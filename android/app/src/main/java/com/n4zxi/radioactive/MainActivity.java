@@ -205,9 +205,11 @@ public class MainActivity extends Activity {
                 File dataDir = new File(filesDir, "data");
                 File modelsDir = new File(filesDir, "models");
                 File bundledModelsDir = new File(filesDir, "bundled-models");
+                File bundledChirpDir = new File(filesDir, "bundled-chirp");
                 copyAssets("static", staticDir);
                 copyAssets("data", dataDir);
                 copyAssets("models", bundledModelsDir);
+                copyAssets("vendor", bundledChirpDir);
                 removeUnchangedCopies(bundledModelsDir, modelsDir);
                 if (!modelsDir.exists() && !modelsDir.mkdirs()) {
                     throw new IOException("Cannot create " + modelsDir);
@@ -222,6 +224,7 @@ public class MainActivity extends Activity {
                                 dataDir.getAbsolutePath(),
                                 modelsDir.getAbsolutePath(),
                                 bundledModelsDir.getAbsolutePath(),
+                                bundledChirpDir.getAbsolutePath(),
                                 PORT)
                         .toInt();
                 Log.i(TAG, "Local server ready on port " + port);
