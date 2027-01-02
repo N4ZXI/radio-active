@@ -39,7 +39,7 @@
 # * probably other things too - like things encoded by the unknown bits in the
 #   memory struct
 
-from chirp import chirp_common, directory, memmap, errors, util
+from chirp import chirp_common, directory, memmap, errors, util, checksum
 from chirp import bitwise
 from chirp.settings import RadioSettingGroup, RadioSetting, \
     RadioSettingValueBoolean, RadioSettingValueList, \
@@ -50,18 +50,6 @@ import time
 import logging
 
 LOG = logging.getLogger(__name__)
-
-# Gross hack to handle missing future module on un-updatable
-# platforms like MacOS. Just avoid registering these radio
-# classes for now.
-try:
-    from builtins import bytes
-    has_future = True
-except ImportError:
-    has_future = False
-    LOG.debug('python-future package is not '
-              'available; %s requires it' % __name__)
-
 
 # Here is where we define the memory map for the radio. Since
 # We often just know small bits of it, we can use #seekto to skip
@@ -340,12 +328,6 @@ def get_band_limits_Hz(limit_value):
 
 
 # Calculate the checksum used in serial packets
-def checksum(message_bytes):
-    mask = 0xFF
-    checksum = 0
-    for b in message_bytes:
-        checksum = (checksum + b) & mask
-    return checksum
 
 
 # Send a command to the radio, return any reply stripping the echo of the
@@ -380,14 +362,12 @@ def cstring_to_py_string(cstring):
 
 
 # Check the radio version reported to see if it's one we support,
-# returns bool version supported, and the band index
+# returns bool version supported, the band index, and has_vox
 def check_ver(ver_response, allowed_types):
     ''' Check the returned radio version is one we approve of '''
 
     LOG.debug('ver_response = ')
     LOG.debug(util.hexprint(ver_response))
-
-    global HAS_VOX
 
     resp = bitwise.parse(VER_FORMAT, ver_response)
     verok = False
@@ -398,8 +378,6 @@ def check_ver(ver_response, allowed_types):
         LOG.debug('radio model: \'%s\' version: \'%s\'' %
                   (model, version))
         LOG.debug('allowed_types = %s' % allowed_types)
-
-        HAS_VOX = "P" == model[-1:]
 
         if model in allowed_types:
             LOG.debug('model in allowed_types')
@@ -416,47 +394,50 @@ def check_ver(ver_response, allowed_types):
 # Put the radio in programming mode, sending the initial command and checking
 # the response.  raise RadioError if there is no response (500ms timeout), and
 # if the returned version isn't matched by check_ver
-def enter_program_mode(radio):
-    serial = radio.pipe
+def enter_program_mode(serial):
     # place the radio in program mode, and confirm
     program_response = send_serial_command(serial, b'PROGRAM')
+
+    if not program_response:
+        raise errors.RadioNoResponse()
 
     if program_response != b'QX\x06':
         raise errors.RadioError('No initial response from radio.')
     LOG.debug('entered program mode')
 
     # read the radio ID string, make sure it matches one we know about
-    ver_response = send_serial_command(serial, b'\x02')
+    return send_serial_command(serial, b'\x02')
 
-    verok, bandlimit = check_ver(ver_response, radio.ALLOWED_RADIO_TYPES)
+
+def get_bandlimit_from_ver(radio, ver_response):
+    verok, bandlimit, = check_ver(ver_response,
+                                  radio.ALLOWED_RADIO_TYPES)
     if not verok:
-        exit_program_mode(radio)
-        ver = "V2" if radio.VENDOR == "CRT" else "VOX"
-        if HAS_VOX and ("V2" and "VOX") not in radio.MODEL:
-            raise errors.RadioError(
-                'Radio identified as model with VOX\n'
-                'Try %s-%s %s' %
-                (radio.VENDOR, radio.MODEL, ver))
-        else:
-            raise errors.RadioError(
-                'Radio version not in allowed list for %s-%s:\n'
-                '%s' %
-                (radio.VENDOR, radio.MODEL, util.hexprint(ver_response)))
+        LOG.debug('Radio version response not allowed for %s-%s: %s',
+                  radio.VENDOR, radio.MODEL, ver_response)
+        raise errors.RadioError('Radio model/version mismatch')
 
     return bandlimit
 
 
 # Exit programming mode
-def exit_program_mode(radio):
-    send_serial_command(radio.pipe, b'END')
+def exit_program_mode(serial):
+    try:
+        send_serial_command(serial, b'END')
+    except Exception as e:
+        LOG.error('Failed to exit programming mode: %s', e)
 
 
 # Parse a packet from the radio returning the header (R/W, address, data, and
 # checksum valid
 def parse_read_response(resp):
+    if not resp:
+        raise errors.RadioNoResponse()
+    if len(resp) < 6:
+        raise errors.RadioError('Short read response from radio')
     addr = resp[:4]
     data = bytes(resp[4:-2])
-    cs = checksum(d for d in resp[1:-2])
+    cs = checksum.checksum_8bit(d for d in resp[1:-2])
     valid = cs == resp[-2]
     if not valid:
         LOG.error('checksumfail: %02x, expected %02x' % (cs, resp[-2]))
@@ -468,12 +449,13 @@ def parse_read_response(resp):
 def do_download(radio):
     '''Download memories from the radio'''
 
+    # NOTE: The radio is already in programming mode because of
+    # detect_from_serial()
+
     # Get the serial port connection
     serial = radio.pipe
 
     try:
-        enter_program_mode(radio)
-
         memory_data = bytes()
 
         # status info for the UI
@@ -494,6 +476,8 @@ def do_download(radio):
             # LOG.debug('read response:\n%s' % util.hexprint(read_response))
 
             address, data, valid = parse_read_response(read_response)
+            if not valid:
+                raise errors.RadioError('Invalid response received from radio')
             memory_data += data
 
             # update UI
@@ -501,11 +485,12 @@ def do_download(radio):
                 // MEMORY_RW_BLOCK_SIZE
             radio.status_fn(status)
 
-        exit_program_mode(radio)
     except errors.RadioError as e:
         raise e
     except Exception as e:
         raise errors.RadioError('Failed to download from radio: %s' % e)
+    finally:
+        exit_program_mode(radio.pipe)
 
     return memmap.MemoryMapBytes(memory_data)
 
@@ -514,7 +499,7 @@ def do_download(radio):
 def make_write_data_cmd(addr, data, datalen):
     cmd = struct.pack('>BHB', 0x57, addr, datalen)
     cmd += data
-    cs = checksum(c for c in cmd[1:])
+    cs = checksum.checksum_8bit(c for c in cmd[1:])
     cmd += struct.pack('>BB', cs, 0x06)
     return cmd
 
@@ -522,7 +507,8 @@ def make_write_data_cmd(addr, data, datalen):
 # Upload a memory map to the radio
 def do_upload(radio):
     try:
-        bandlimit = enter_program_mode(radio)
+        ver_response = enter_program_mode(radio.pipe)
+        bandlimit = get_bandlimit_from_ver(radio, ver_response)
 
         if bandlimit != radio._memobj.radio_settings.bandlimit:
             LOG.warning('radio and image bandlimits differ'
@@ -573,17 +559,18 @@ def do_upload(radio):
                 LOG.debug(' * write cmd:\n%s' % util.hexprint(write_command))
                 LOG.debug(' * write response:\n%s' %
                           util.hexprint(write_response))
-                exit_program_mode(radio)
+                exit_program_mode(radio.pipe)
                 raise errors.RadioError('Radio NACK\'d write command')
 
             # update UI
             status.cur = idx
             radio.status_fn(status)
-        exit_program_mode(radio)
     except errors.RadioError:
         raise
     except Exception as e:
         raise errors.RadioError('Failed to download from radio: %s' % e)
+    finally:
+        exit_program_mode(radio.pipe)
 
 
 # Get the value of @bitfield @number of bits in from 0
@@ -643,9 +630,19 @@ class AnyTone778UVBase(chirp_common.CloneModeRadio,
                        chirp_common.ExperimentalRadio):
     '''AnyTone 778UV and probably Retevis RT95 and others'''
     BAUD_RATE = 9600
-    NEEDS_COMPAT_SERIAL = False
     NAME_LENGTH = 5
     HAS_VOX = False
+
+    @classmethod
+    def detect_from_serial(cls, pipe):
+        ver_response = enter_program_mode(pipe)
+        for radio_cls in cls.detected_models():
+            ver_ok, _ = check_ver(ver_response, radio_cls.ALLOWED_RADIO_TYPES)
+            if ver_ok:
+                return radio_cls
+        LOG.warning('No match for ver_response: %s',
+                    util.hexprint(ver_response))
+        raise errors.RadioError('Incorrect radio model')
 
     @classmethod
     def get_prompts(cls):
@@ -970,6 +967,7 @@ class AnyTone778UVBase(chirp_common.CloneModeRadio,
                 _mem.name = mem.name.ljust(self.NAME_LENGTH)[:self.NAME_LENGTH]
 
             # Set duplex bitfields
+            _mem.tx_off = 0
             if mem.duplex == '+':
                 _mem.duplex = DUPLEX_POSSPLIT
             elif mem.duplex == '-':
@@ -979,14 +977,12 @@ class AnyTone778UVBase(chirp_common.CloneModeRadio,
             elif mem.duplex == 'split':
                 # TODO: this is an unverified punt!
                 _mem.duplex = DUPLEX_ODDSPLIT
+            elif mem.duplex == 'off':
+                # handle tx off
+                _mem.tx_off = 1
             else:
                 LOG.error('%s: set_mem: unhandled duplex: %s' %
                           (mem.name, mem.duplex))
-
-            # handle tx off
-            _mem.tx_off = 0
-            if mem.duplex == 'off':
-                _mem.tx_off = 1
 
             # Set the channel width - remember we promote 20 kHz channels to FM
             # on import
@@ -1044,10 +1040,10 @@ class AnyTone778UVBase(chirp_common.CloneModeRadio,
             elif mem.tmode == 'DTCS':
                 _mem.dtcs_encode_en = 1
                 _mem.dtcs_encode_code, _mem.dtcs_encode_code_highbit = \
-                    dtcs_code_val_to_bits(mem.rx_dtcs)
+                    dtcs_code_val_to_bits(mem.dtcs)
                 _mem.dtcs_decode_en = 1
                 _mem.dtcs_decode_code, _mem.dtcs_decode_code_highbit = \
-                    dtcs_code_val_to_bits(mem.rx_dtcs)
+                    dtcs_code_val_to_bits(mem.dtcs)
                 _mem.tone_squelch_en = 1
             elif mem.tmode == 'Cross':
                 txmode, rxmode = mem.cross_mode.split('->')
@@ -1079,7 +1075,7 @@ class AnyTone778UVBase(chirp_common.CloneModeRadio,
                 else:
                     LOG.error('%s: unhandled cross RX mode: %s' % (
                         mem.name, mem.cross_mode))
-            else:
+            elif mem.tmode:
                 LOG.error('%s: Unhandled tmode/cross %s/%s.' %
                           (mem.name, mem.tmode, mem.cross_mode))
             LOG.debug('%s: tmode=%s, cross=%s, rtone=%f, ctone=%f' % (
@@ -1122,31 +1118,36 @@ class AnyTone778UVBase(chirp_common.CloneModeRadio,
 
         # Menu 3 - Display Mode
         options = ["Frequency", "Channel", "Name"]
-        rs = RadioSettingValueList(options, options[_settings.displayMode])
+        rs = RadioSettingValueList(
+            options, current_index=_settings.displayMode)
         rset = RadioSetting("settings.displayMode", "Display Mode", rs)
         function.append(rset)
 
         # VFO/MR A
         options = ["MR", "VFO"]
-        rs = RadioSettingValueList(options, options[_radio_settings.vfomrA])
+        rs = RadioSettingValueList(
+            options, current_index=_radio_settings.vfomrA)
         rset = RadioSetting("radio_settings.vfomrA", "VFO/MR mode A", rs)
         function.append(rset)
 
         # MR Channel A
         options = ["%s" % x for x in range(1, 201)]
-        rs = RadioSettingValueList(options, options[_radio_settings.mrChanA])
+        rs = RadioSettingValueList(
+            options, current_index=_radio_settings.mrChanA)
         rset = RadioSetting("radio_settings.mrChanA", "MR channel A", rs)
         function.append(rset)
 
         # VFO/MR B
         options = ["MR", "VFO"]
-        rs = RadioSettingValueList(options, options[_radio_settings.vfomrB])
+        rs = RadioSettingValueList(
+            options, current_index=_radio_settings.vfomrB)
         rset = RadioSetting("radio_settings.vfomrB", "VFO/MR mode B", rs)
         function.append(rset)
 
         # MR Channel B
         options = ["%s" % x for x in range(1, 201)]
-        rs = RadioSettingValueList(options, options[_radio_settings.mrChanB])
+        rs = RadioSettingValueList(
+            options, current_index=_radio_settings.mrChanB)
         rset = RadioSetting("radio_settings.mrChanB", "MR channel B", rs)
         function.append(rset)
 
@@ -1164,19 +1165,21 @@ class AnyTone778UVBase(chirp_common.CloneModeRadio,
 
         # Menu 11 - Backlight Brightness
         options = ["%s" % x for x in range(1, 4)]
-        rs = RadioSettingValueList(options, options[_settings.backlightBr - 1])
+        rs = RadioSettingValueList(
+            options, current_index=_settings.backlightBr - 1)
         rset = RadioSetting("settings.backlightBr", "Backlight brightness", rs)
         function.append(rset)
 
         # Menu 15 - Screen Direction
         options = ["Positive", "Inverted"]
-        rs = RadioSettingValueList(options, options[_settings.screenDir])
+        rs = RadioSettingValueList(options, current_index=_settings.screenDir)
         rset = RadioSetting("settings.screenDir", "Screen direction", rs)
         function.append(rset)
 
         # Hand Mic Key Brightness
         options = ["%s" % x for x in range(1, 32)]
-        rs = RadioSettingValueList(options, options[_settings.micKeyBrite - 1])
+        rs = RadioSettingValueList(
+            options, current_index=_settings.micKeyBrite - 1)
         rset = RadioSetting("settings.micKeyBrite",
                             "Hand mic key brightness", rs)
         function.append(rset)
@@ -1184,34 +1187,37 @@ class AnyTone778UVBase(chirp_common.CloneModeRadio,
         # VOL SET
         # Menu 1 - Beep Volume
         options = ["OFF"] + ["%s" % x for x in range(1, 6)]
-        rs = RadioSettingValueList(options, options[_settings.beepVolume])
+        rs = RadioSettingValueList(options, current_index=_settings.beepVolume)
         rset = RadioSetting("settings.beepVolume", "Beep volume", rs)
         function.append(rset)
 
         # Menu 5 - Volume level Setup
         options = ["%s" % x for x in range(1, 37)]
-        rs = RadioSettingValueList(options, options[_settings.speakerVol - 1])
+        rs = RadioSettingValueList(
+            options, current_index=_settings.speakerVol - 1)
         rset = RadioSetting("settings.speakerVol", "Speaker volume", rs)
         function.append(rset)
 
         # Menu 16 - Speaker Switch
         options = ["Host on | Hand mic off", "Host on | Hand mic on",
                    "Host off | Hand mic on"]
-        rs = RadioSettingValueList(options, options[_settings.speakerSwitch])
+        rs = RadioSettingValueList(
+            options, current_index=_settings.speakerSwitch)
         rset = RadioSetting("settings.speakerSwitch", "Speaker switch", rs)
         function.append(rset)
 
         # STE SET
         # STE Frequency
         options = ["Off", "55.2 Hz", "259.2 Hz"]
-        rs = RadioSettingValueList(options, options[_settings.steFrequency])
+        rs = RadioSettingValueList(
+            options, current_index=_settings.steFrequency)
         rset = RadioSetting("settings.steFrequency", "STE frequency", rs)
         function.append(rset)
 
         # STE Type
         options = ["Off", "Silent", "120 degrees", "180 degrees",
                    "240 degrees"]
-        rs = RadioSettingValueList(options, options[_settings.steType])
+        rs = RadioSettingValueList(options, current_index=_settings.steType)
         rset = RadioSetting("settings.steType", "STE type", rs)
         function.append(rset)
 
@@ -1261,7 +1267,8 @@ class AnyTone778UVBase(chirp_common.CloneModeRadio,
 
         # Menu 13 - Auto Power Off
         options = ["Off", "30 minutes", "60 minutes", "120 minutes"]
-        rs = RadioSettingValueList(options, options[_settings.autoPowerOff])
+        rs = RadioSettingValueList(
+            options, current_index=_settings.autoPowerOff)
         rset = RadioSetting("settings.autoPowerOff", "Auto power off", rs)
         function.append(rset)
 
@@ -1273,32 +1280,35 @@ class AnyTone778UVBase(chirp_common.CloneModeRadio,
         # FUNCTION SET
         # Menu 4 - Squelch Level A
         options = ["OFF"] + ["%s" % x for x in range(1, 10)]
-        rs = RadioSettingValueList(options, options[_settings.squelchLevelA])
+        rs = RadioSettingValueList(
+            options, current_index=_settings.squelchLevelA)
         rset = RadioSetting("settings.squelchLevelA", "Squelch level A", rs)
         function.append(rset)
 
         # Squelch Level B
         options = ["OFF"] + ["%s" % x for x in range(1, 10)]
-        rs = RadioSettingValueList(options, options[_settings.squelchLevelB])
+        rs = RadioSettingValueList(
+            options, current_index=_settings.squelchLevelB)
         rset = RadioSetting("settings.squelchLevelB", "Squelch level B", rs)
         function.append(rset)
 
         # Menu 7 - Scan Type
         options = ["Time operated (TO)", "Carrier operated (CO)",
                    "Search (SE)"]
-        rs = RadioSettingValueList(options, options[_settings.scanType])
+        rs = RadioSettingValueList(options, current_index=_settings.scanType)
         rset = RadioSetting("settings.scanType", "Scan mode", rs)
         function.append(rset)
 
         # Menu 8 - Scan Recovery Time
         options = ["%s seconds" % x for x in range(5, 20, 5)]
-        rs = RadioSettingValueList(options, options[_settings.scanRecoveryT])
+        rs = RadioSettingValueList(
+            options, current_index=_settings.scanRecoveryT)
         rset = RadioSetting("settings.scanRecoveryT", "Scan recovery time", rs)
         function.append(rset)
 
         # Main
         options = ["A", "B"]
-        rs = RadioSettingValueList(options, options[_settings.main])
+        rs = RadioSettingValueList(options, current_index=_settings.main)
         rset = RadioSetting("settings.main", "Main", rs)
         function.append(rset)
 
@@ -1309,13 +1319,15 @@ class AnyTone778UVBase(chirp_common.CloneModeRadio,
 
         # Menu 12 - Time Out Timer
         options = ["OFF"] + ["%s minutes" % x for x in range(1, 31)]
-        rs = RadioSettingValueList(options, options[_settings.timeOutTimer])
+        rs = RadioSettingValueList(
+            options, current_index=_settings.timeOutTimer)
         rset = RadioSetting("settings.timeOutTimer", "Time out timer", rs)
         function.append(rset)
 
         # TBST Frequency
         options = ["1000 Hz", "1450 Hz", "1750 Hz", "2100 Hz"]
-        rs = RadioSettingValueList(options, options[_settings.tbstFrequency])
+        rs = RadioSettingValueList(
+            options, current_index=_settings.tbstFrequency)
         rset = RadioSetting("settings.tbstFrequency", "TBST frequency", rs)
         function.append(rset)
 
@@ -1327,20 +1339,22 @@ class AnyTone778UVBase(chirp_common.CloneModeRadio,
 
         # MON Key Function
         options = ["Squelch off momentary", "Squelch off"]
-        rs = RadioSettingValueList(options, options[_settings.monKeyFunction])
+        rs = RadioSettingValueList(
+            options, current_index=_settings.monKeyFunction)
         rset = RadioSetting("settings.monKeyFunction", "MON key function", rs)
         function.append(rset)
 
         # Frequency Step
         options = ["2.5 kHz", "5 kHz", "6.25 kHz", "10 kHz", "12.5 kHz",
                    "20 kHz", "25 kHz", "30 kHz", "50 kHz"]
-        rs = RadioSettingValueList(options, options[_settings.frequencyStep])
+        rs = RadioSettingValueList(
+            options, current_index=_settings.frequencyStep)
         rset = RadioSetting("settings.frequencyStep", "Frequency step", rs)
         function.append(rset)
 
         # Knob Mode
         options = ["Volume", "Channel"]
-        rs = RadioSettingValueList(options, options[_settings.knobMode])
+        rs = RadioSettingValueList(options, current_index=_settings.knobMode)
         rset = RadioSetting("settings.knobMode", "Knob mode", rs)
         function.append(rset)
 
@@ -1359,13 +1373,15 @@ class AnyTone778UVBase(chirp_common.CloneModeRadio,
             # VOX Delay
             options = ["0.5 S", "1.0 S", "1.5 S", "2.0 S", "2.5 S",
                        "3.0 S", "3.5 S", "4.0 S", "4.5 S"]
-            rs = RadioSettingValueList(options, options[_settings.voxDelay])
+            rs = RadioSettingValueList(
+                options, current_index=_settings.voxDelay)
             rset = RadioSetting("settings.voxDelay", "VOX delay", rs)
             function.append(rset)
 
             # VOX Level
             options = ["%s" % x for x in range(1, 10)]
-            rs = RadioSettingValueList(options, options[_settings.voxLevel])
+            rs = RadioSettingValueList(
+                options, current_index=_settings.voxLevel)
             rset = RadioSetting("settings.voxLevel", "VOX Level", rs)
             function.append(rset)
 
@@ -1382,74 +1398,86 @@ class AnyTone778UVBase(chirp_common.CloneModeRadio,
 
         # Key Mode 1
         # P1
-        rs = RadioSettingValueList(options, options[_pfkeys.keyMode1P1 - 1])
+        rs = RadioSettingValueList(
+            options, current_index=_pfkeys.keyMode1P1 - 1)
         rset = RadioSetting("pfkeys.keyMode1P1",
                             "Key mode 1 P1", rs)
         pfkeys.append(rset)
 
         # P2
-        rs = RadioSettingValueList(options, options[_pfkeys.keyMode1P2 - 1])
+        rs = RadioSettingValueList(
+            options, current_index=_pfkeys.keyMode1P2 - 1)
         rset = RadioSetting("pfkeys.keyMode1P2",
                             "Key mode 1 P2", rs)
         pfkeys.append(rset)
 
         # P3
-        rs = RadioSettingValueList(options, options[_pfkeys.keyMode1P3 - 1])
+        rs = RadioSettingValueList(
+            options, current_index=_pfkeys.keyMode1P3 - 1)
         rset = RadioSetting("pfkeys.keyMode1P3",
                             "Key mode 1 P3", rs)
         pfkeys.append(rset)
 
         # P4
-        rs = RadioSettingValueList(options, options[_pfkeys.keyMode1P4 - 1])
+        rs = RadioSettingValueList(
+            options, current_index=_pfkeys.keyMode1P4 - 1)
         rset = RadioSetting("pfkeys.keyMode1P4",
                             "Key mode 1 P4", rs)
         pfkeys.append(rset)
 
         # P5
-        rs = RadioSettingValueList(options, options[_pfkeys.keyMode1P5 - 1])
+        rs = RadioSettingValueList(
+            options, current_index=_pfkeys.keyMode1P5 - 1)
         rset = RadioSetting("pfkeys.keyMode1P5",
                             "Key mode 1 P5", rs)
         pfkeys.append(rset)
 
         # P6
-        rs = RadioSettingValueList(options, options[_pfkeys.keyMode1P6 - 1])
+        rs = RadioSettingValueList(
+            options, current_index=_pfkeys.keyMode1P6 - 1)
         rset = RadioSetting("pfkeys.keyMode1P6",
                             "Key mode 1 P6", rs)
         pfkeys.append(rset)
 
         # Key Mode 2
         # P1
-        rs = RadioSettingValueList(options, options[_pfkeys.keyMode2P1 - 1])
+        rs = RadioSettingValueList(
+            options, current_index=_pfkeys.keyMode2P1 - 1)
         rset = RadioSetting("pfkeys.keyMode2P1",
                             "Key mode 2 P1", rs)
         pfkeys.append(rset)
 
         # P2
-        rs = RadioSettingValueList(options, options[_pfkeys.keyMode2P2 - 1])
+        rs = RadioSettingValueList(
+            options, current_index=_pfkeys.keyMode2P2 - 1)
         rset = RadioSetting("pfkeys.keyMode2P2",
                             "Key mode 2 P2", rs)
         pfkeys.append(rset)
 
         # P3
-        rs = RadioSettingValueList(options, options[_pfkeys.keyMode2P3 - 1])
+        rs = RadioSettingValueList(
+            options, current_index=_pfkeys.keyMode2P3 - 1)
         rset = RadioSetting("pfkeys.keyMode2P3",
                             "Key mode 2 P3", rs)
         pfkeys.append(rset)
 
         # P4
-        rs = RadioSettingValueList(options, options[_pfkeys.keyMode2P4 - 1])
+        rs = RadioSettingValueList(
+            options, current_index=_pfkeys.keyMode2P4 - 1)
         rset = RadioSetting("pfkeys.keyMode2P4",
                             "Key mode 2 P4", rs)
         pfkeys.append(rset)
 
         # P5
-        rs = RadioSettingValueList(options, options[_pfkeys.keyMode2P5 - 1])
+        rs = RadioSettingValueList(
+            options, current_index=_pfkeys.keyMode2P5 - 1)
         rset = RadioSetting("pfkeys.keyMode2P5",
                             "Key mode 2 P5", rs)
         pfkeys.append(rset)
 
         # P6
-        rs = RadioSettingValueList(options, options[_pfkeys.keyMode2P6 - 1])
+        rs = RadioSettingValueList(
+            options, current_index=_pfkeys.keyMode2P6 - 1)
         rset = RadioSetting("pfkeys.keyMode2P6",
                             "Key mode 2 P6", rs)
         pfkeys.append(rset)
@@ -1461,25 +1489,25 @@ class AnyTone778UVBase(chirp_common.CloneModeRadio,
             options.insert(15, "VOX")
 
         # PA
-        rs = RadioSettingValueList(options, options[_settings.keyPA - 2])
+        rs = RadioSettingValueList(options, current_index=_settings.keyPA - 2)
         rset = RadioSetting("settings.keyPA",
                             "Key PA", rs)
         pfkeys.append(rset)
 
         # PB
-        rs = RadioSettingValueList(options, options[_settings.keyPB - 2])
+        rs = RadioSettingValueList(options, current_index=_settings.keyPB - 2)
         rset = RadioSetting("settings.keyPB",
                             "Key PB", rs)
         pfkeys.append(rset)
 
         # PC
-        rs = RadioSettingValueList(options, options[_settings.keyPC - 2])
+        rs = RadioSettingValueList(options, current_index=_settings.keyPC - 2)
         rset = RadioSetting("settings.keyPC",
                             "Key PC", rs)
         pfkeys.append(rset)
 
         # PD
-        rs = RadioSettingValueList(options, options[_settings.keyPD - 2])
+        rs = RadioSettingValueList(options, current_index=_settings.keyPD - 2)
         rset = RadioSetting("settings.keyPD",
                             "Key PD", rs)
         pfkeys.append(rset)
@@ -1491,7 +1519,7 @@ class AnyTone778UVBase(chirp_common.CloneModeRadio,
         # DTMF Transmitting Time
         options = ["50 milliseconds", "100 milliseconds", "200 milliseconds",
                    "300 milliseconds", "500 milliseconds"]
-        rs = RadioSettingValueList(options, options[_settings.dtmfTxTime])
+        rs = RadioSettingValueList(options, current_index=_settings.dtmfTxTime)
         rset = RadioSetting("settings.dtmfTxTime",
                             "DTMF transmitting time", rs)
         dtmf.append(rset)
@@ -1515,7 +1543,7 @@ class AnyTone778UVBase(chirp_common.CloneModeRadio,
             idx = IC_VALUES.index(0x0E)
         rs = RadioSetting("dtmf.intervalChar", "DTMF interval character",
                           RadioSettingValueList(IC_CHOICES,
-                                                IC_CHOICES[idx]))
+                                                current_index=idx))
         rs.set_apply_callback(apply_ic_listvalue, _dtmf.intervalChar)
         dtmf.append(rs)
 
@@ -1536,37 +1564,38 @@ class AnyTone778UVBase(chirp_common.CloneModeRadio,
             idx = GC_VALUES.index(0x0A)
         rs = RadioSetting("dtmf.groupCode", "DTMF interval character",
                           RadioSettingValueList(GC_CHOICES,
-                                                GC_CHOICES[idx]))
+                                                current_index=idx))
         rs.set_apply_callback(apply_gc_listvalue, _dtmf.groupCode)
         dtmf.append(rs)
 
         # Decoding Response
         options = ["None", "Beep tone", "Beep tone & respond"]
-        rs = RadioSettingValueList(options, options[_dtmf.decodingResponse])
+        rs = RadioSettingValueList(
+            options, current_index=_dtmf.decodingResponse)
         rset = RadioSetting("dtmf.decodingResponse", "Decoding response", rs)
         dtmf.append(rset)
 
         # First Digit Time
         options = ["%s" % x for x in range(0, 2510, 10)]
-        rs = RadioSettingValueList(options, options[_dtmf.firstDigitTime])
+        rs = RadioSettingValueList(options, current_index=_dtmf.firstDigitTime)
         rset = RadioSetting("dtmf.firstDigitTime", "First Digit Time(ms)", rs)
         dtmf.append(rset)
 
         # First Digit Time
         options = ["%s" % x for x in range(10, 2510, 10)]
-        rs = RadioSettingValueList(options, options[_dtmf.pretime - 1])
+        rs = RadioSettingValueList(options, current_index=_dtmf.pretime - 1)
         rset = RadioSetting("dtmf.pretime", "Pretime(ms)", rs)
         dtmf.append(rset)
 
         # Auto Reset Time
         options = ["%s" % x for x in range(0, 25100, 100)]
-        rs = RadioSettingValueList(options, options[_dtmf.autoResetTime])
+        rs = RadioSettingValueList(options, current_index=_dtmf.autoResetTime)
         rset = RadioSetting("dtmf.autoResetTime", "Auto Reset time(ms)", rs)
         dtmf.append(rset)
 
         # Time-Lapse After Encode
         options = ["%s" % x for x in range(10, 2510, 10)]
-        rs = RadioSettingValueList(options, options[_dtmf.timeLapse - 1])
+        rs = RadioSettingValueList(options, current_index=_dtmf.timeLapse - 1)
         rset = RadioSetting("dtmf.timeLapse",
                             "Time-lapse after encode(ms)", rs)
         dtmf.append(rset)
@@ -1574,7 +1603,7 @@ class AnyTone778UVBase(chirp_common.CloneModeRadio,
         # PTT ID Pause Time
         options = ["Off", "-", "-", "-", "-"] + [
                    "%s" % x for x in range(5, 76)]
-        rs = RadioSettingValueList(options, options[_dtmf.pauseTime])
+        rs = RadioSettingValueList(options, current_index=_dtmf.pauseTime)
         rset = RadioSetting("dtmf.pauseTime", "PTT ID pause time(s)", rs)
         dtmf.append(rset)
 
@@ -1730,46 +1759,49 @@ class AnyTone778UVBase(chirp_common.CloneModeRadio,
 
 
 # Original non-VOX models
-if has_future:
-    @directory.register
-    class AnyTone778UV(AnyTone778UVBase):
-        VENDOR = "AnyTone"
-        MODEL = "778UV"
-        # Allowed radio types is a dict keyed by model of a list of version
-        # strings
-        ALLOWED_RADIO_TYPES = {'AT778UV': ['V100', 'V200']}
+@directory.register
+class AnyTone778UV(AnyTone778UVBase):
+    VENDOR = "AnyTone"
+    MODEL = "778UV"
+    # Allowed radio types is a dict keyed by model of a list of version
+    # strings
+    ALLOWED_RADIO_TYPES = {'AT778UV': ['V100', 'V200']}
 
-    @directory.register
-    class RetevisRT95(AnyTone778UVBase):
-        VENDOR = "Retevis"
-        MODEL = "RT95"
-        # Allowed radio types is a dict keyed by model of a list of version
-        # strings
-        ALLOWED_RADIO_TYPES = {'RT95': ['V100']}
 
-    @directory.register
-    class CRTMicronUV(AnyTone778UVBase):
-        VENDOR = "CRT"
-        MODEL = "Micron UV"
-        # Allowed radio types is a dict keyed by model of a list of version
-        # strings
-        ALLOWED_RADIO_TYPES = {'MICRON': ['V100']}
+@directory.register
+class RetevisRT95(AnyTone778UVBase):
+    VENDOR = "Retevis"
+    MODEL = "RT95"
+    # Allowed radio types is a dict keyed by model of a list of version
+    # strings
+    ALLOWED_RADIO_TYPES = {'RT95': ['V100']}
 
-    @directory.register
-    class MidlandDBR2500(AnyTone778UVBase):
-        VENDOR = "Midland"
-        MODEL = "DBR2500"
-        # Allowed radio types is a dict keyed by model of a list of version
-        # strings
-        ALLOWED_RADIO_TYPES = {'DBR2500': ['V100']}
 
-    @directory.register
-    class YedroYCM04vus(AnyTone778UVBase):
-        VENDOR = "Yedro"
-        MODEL = "YC-M04VUS"
-        # Allowed radio types is a dict keyed by model of a list of version
-        # strings
-        ALLOWED_RADIO_TYPES = {'YCM04UV': ['V100']}
+@directory.register
+class CRTMicronUV(AnyTone778UVBase):
+    VENDOR = "CRT"
+    MODEL = "Micron UV"
+    # Allowed radio types is a dict keyed by model of a list of version
+    # strings
+    ALLOWED_RADIO_TYPES = {'MICRON': ['V100']}
+
+
+@directory.register
+class MidlandDBR2500(AnyTone778UVBase):
+    VENDOR = "Midland"
+    MODEL = "DBR2500"
+    # Allowed radio types is a dict keyed by model of a list of version
+    # strings
+    ALLOWED_RADIO_TYPES = {'DBR2500': ['V100']}
+
+
+@directory.register
+class YedroYCM04vus(AnyTone778UVBase):
+    VENDOR = "Yedro"
+    MODEL = "YC-M04VUS"
+    # Allowed radio types is a dict keyed by model of a list of version
+    # strings
+    ALLOWED_RADIO_TYPES = {'YCM04UV': ['V100']}
 
 
 class AnyTone778UVvoxBase(AnyTone778UVBase):
@@ -1779,27 +1811,39 @@ class AnyTone778UVvoxBase(AnyTone778UVBase):
 
 
 # New VOX models
-if has_future:
-    @directory.register
-    class AnyTone778UVvox(AnyTone778UVvoxBase):
-        VENDOR = "AnyTone"
-        MODEL = "778UV VOX"
-        # Allowed radio types is a dict keyed by model of a list of version
-        # strings
-        ALLOWED_RADIO_TYPES = {'778UV-P': ['V100']}
+@directory.register
+@directory.detected_by(AnyTone778UV)
+class AnyTone778UVvox(AnyTone778UVvoxBase):
+    VENDOR = "AnyTone"
+    MODEL = "778UV VOX"
+    # Allowed radio types is a dict keyed by model of a list of version
+    # strings
+    ALLOWED_RADIO_TYPES = {'778UV-P': ['V100']}
 
-    @directory.register
-    class RetevisRT95vox(AnyTone778UVvoxBase):
-        VENDOR = "Retevis"
-        MODEL = "RT95 VOX"
-        # Allowed radio types is a dict keyed by model of a list of version
-        # strings
-        ALLOWED_RADIO_TYPES = {'RT95-P': ['V100']}
+    @classmethod
+    def detect_from_serial(cls, pipe):
+        ver_response = enter_program_mode(pipe)
+        ver_ok, _ = check_ver(ver_response, cls.ALLOWED_RADIO_TYPES)
+        if ver_ok:
+            return cls
+        raise errors.RadioError('Incorrect radio model')
 
-    @directory.register
-    class CRTMicronUVvox(AnyTone778UVvoxBase):
-        VENDOR = "CRT"
-        MODEL = "Micron UV V2"
-        # Allowed radio types is a dict keyed by model of a list of version
-        # strings
-        ALLOWED_RADIO_TYPES = {'MICRONP': ['V100']}
+
+@directory.register
+@directory.detected_by(RetevisRT95)
+class RetevisRT95vox(AnyTone778UVvoxBase):
+    VENDOR = "Retevis"
+    MODEL = "RT95 VOX"
+    # Allowed radio types is a dict keyed by model of a list of version
+    # strings
+    ALLOWED_RADIO_TYPES = {'RT95-P': ['V100']}
+
+
+@directory.register
+@directory.detected_by(CRTMicronUV)
+class CRTMicronUVvox(AnyTone778UVvoxBase):
+    VENDOR = "CRT"
+    MODEL = "Micron UV V2"
+    # Allowed radio types is a dict keyed by model of a list of version
+    # strings
+    ALLOWED_RADIO_TYPES = {'MICRONP': ['V100']}

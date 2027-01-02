@@ -65,6 +65,10 @@ class ChirpNoResponse(ChirpError):
     """The radio did not answer the CHIRP driver handshake."""
 
 
+class ChirpCancelled(ChirpError):
+    """The user cancelled the current radio operation."""
+
+
 def _bundled_chirp_path() -> str:
     """Folder that holds the bundled ``chirp`` package on real disk."""
     override = os.environ.get("RADIO_ACTIVE_BUNDLED_CHIRP_DIR")
@@ -286,6 +290,20 @@ def _driver_label(driver_name: str, cls) -> str:
     return f"{label} ({driver_name})" if label else driver_name
 
 
+def cancel_operation() -> None:
+    android_serial.cancel_operation()
+
+
+def is_cancelled() -> bool:
+    return android_serial.is_cancelled()
+
+
+def _is_cancel_error(exc: Exception) -> bool:
+    if isinstance(exc, ChirpCancelled):
+        return True
+    return "cancel" in _friendly_error(exc).lower() or android_serial.is_cancelled()
+
+
 def _exit_program_mode(ser, cls) -> None:
     """Ask the driver's module to leave programming mode, when it has one."""
     module = sys.modules.get(getattr(cls, "__module__", ""))
@@ -380,7 +398,9 @@ def download_port(port: str, driver_name: str) -> bytes:
     """
     cls = driver_class(driver_name)
     baud = int(getattr(cls, "BAUD_RATE", 9600) or 9600)
+    android_serial.begin_operation()
     ser = _open_serial(port, baud, cls)
+    completed = False
     try:
         active_cls = cls
         try:
@@ -388,6 +408,8 @@ def download_port(port: str, driver_name: str) -> bytes:
         except NotImplementedError:
             detected = cls
         except Exception as exc:
+            if _is_cancel_error(exc):
+                raise ChirpCancelled("Cancelled.") from exc
             msg = _friendly_error(exc)
             no_response = getattr(_CONST.get("errors"), "RadioNoResponse", None)
             if (no_response is not None and isinstance(exc, no_response)) or _looks_like_no_answer(msg):
@@ -405,7 +427,6 @@ def download_port(port: str, driver_name: str) -> bytes:
             actual_driver = driver_name_for_class(detected) or getattr(detected, "__name__", "another driver")
             actual = _driver_label(actual_driver, detected)
             expected = _driver_label(driver_name, cls)
-            _exit_program_mode(ser, detected)
             raise ChirpModelMismatch(
                 f"Radio model mismatch: the connected radio is {actual}, "
                 f"not the selected {expected}. "
@@ -420,6 +441,8 @@ def download_port(port: str, driver_name: str) -> bytes:
         try:
             radio.sync_in()
         except Exception as exc:
+            if _is_cancel_error(exc):
+                raise ChirpCancelled("Read cancelled.") from exc
             msg = _friendly_error(exc)
             if _looks_like_no_answer(msg):
                 raise ChirpNoResponse(msg) from exc
@@ -430,8 +453,12 @@ def download_port(port: str, driver_name: str) -> bytes:
             raise ChirpError(f"Radio driver returned no memory image: {exc}") from exc
         if not raw:
             raise ChirpError("Radio driver returned an empty memory image.")
+        completed = True
         return raw
     finally:
+        if not completed:
+            android_serial.end_operation()
+            _exit_program_mode(ser, cls)
         try:
             ser.close()
         except Exception:
@@ -442,7 +469,9 @@ def upload_port(port: str, driver_name: str, raw: bytes) -> None:
     """Write a complete memory image to *port* with a CHIRP driver."""
     cls = driver_class(driver_name)
     baud = int(getattr(cls, "BAUD_RATE", 9600) or 9600)
+    android_serial.begin_operation()
     ser = _open_serial(port, baud, cls)
+    completed = False
     try:
         try:
             radio = cls(ser)
@@ -451,8 +480,14 @@ def upload_port(port: str, driver_name: str, raw: bytes) -> None:
             radio.process_mmap()
             radio.sync_out()
         except Exception as exc:
+            if _is_cancel_error(exc):
+                raise ChirpCancelled("Write cancelled.") from exc
             raise ChirpError(_friendly_error(exc)) from exc
+        completed = True
     finally:
+        if not completed:
+            android_serial.end_operation()
+            _exit_program_mode(ser, cls)
         try:
             ser.close()
         except Exception:

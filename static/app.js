@@ -174,6 +174,11 @@ async function api(url, options = {}) {
 function setBusy(on, title, text) {
   APP.busy = on;
   dom.busyOverlay.hidden = !on;
+  if (dom.busyCancelBtn) {
+    dom.busyCancelBtn.hidden = !on;
+    dom.busyCancelBtn.disabled = false;
+    dom.busyCancelBtn.textContent = "Cancel";
+  }
   if (title) dom.busyTitle.textContent = title;
   if (text) dom.busyText.textContent = text;
   updateHeader();
@@ -575,6 +580,7 @@ async function detectRadio({ silent = false } = {}) {
     populateModelSelectors();
     if (!silent) {
       if (res.detected) toast("Radio detected. Nothing was read.", "success");
+      else if (res.code === "cancelled") toast("Detection cancelled.", "warn");
       else if (res.code === "driver_missing") toast("Selected model needs a protocol driver.", "warn");
       else if (res.code === "model_mismatch") toast("Selected model does not match the radio.", "warn");
       else if (res.code === "unknown_model") toast("Selected model was not found.", "warn");
@@ -583,8 +589,12 @@ async function detectRadio({ silent = false } = {}) {
   } catch (err) {
     APP.detection = { checked: true, detected: false, code: err.code, message: err.message };
     if (!silent) {
-      showBanner("error", "Detection failed", err.message);
-      toast("Detection failed.", "error");
+      if (err.code === "cancelled") {
+        showBanner("warn", "Detection cancelled", err.message || "The radio was told to leave programming mode.");
+      } else {
+        showBanner("error", "Detection failed", err.message);
+        toast("Detection failed.", "error");
+      }
     }
   } finally {
     APP.detecting = false;
@@ -2083,7 +2093,8 @@ function showReadFailure(err) {
   const permission = err.code === "permission";
   const noRadio = err.code === "no_radio";
   const noPort = err.code === "no_port";
-  const title = permission ? "Serial port permission needed" : noRadio ? "Radio did not answer" : noPort ? "No programming cable found" : "Could not read the radio";
+  const cancelled = err.code === "cancelled";
+  const title = cancelled ? "Read cancelled" : permission ? "Serial port permission needed" : noRadio ? "Radio did not answer" : noPort ? "No programming cable found" : "Could not read the radio";
   dom.emptyStateTitle.textContent = title;
   dom.emptyStateText.textContent = err.message;
   dom.emptyRetryBtn.hidden = false;
@@ -2096,8 +2107,8 @@ function showReadFailure(err) {
   dom.coverageEmptyState.hidden = false;
   dom.coverageWorkspace.hidden = true;
   dom.coverageStats.innerHTML = "";
-  const hint = permission ? " After you fix access, click Try Again." : " Check the cable and radio power, then click Try Again.";
-  showBanner("error", title, err.message + hint);
+  const hint = cancelled ? " The radio was told to leave programming mode." : permission ? " After you fix access, click Try Again." : " Check the cable and radio power, then click Try Again.";
+  showBanner(cancelled ? "warn" : "error", title, err.message + hint);
   updateHeader();
 }
 
@@ -2182,16 +2193,19 @@ async function writeRadio() {
       showDiffModal(res);
     }
   } catch (err) {
-    const title = err.code === "validation" ? "Configuration was not written"
+    const title = err.code === "cancelled" ? "Write cancelled"
+      : err.code === "validation" ? "Configuration was not written"
       : err.code === "radio_mismatch" ? "Radio does not match this file"
       : err.code === "verify_unreachable" ? "Written, but verification could not read the radio"
       : "Write failed";
-    const hint = err.code === "verify_unreachable"
+    const hint = err.code === "cancelled"
+      ? " Check the radio contents with Read before you use it."
+      : err.code === "verify_unreachable"
       ? " Turn the radio off and on, then click Read from Radio to check what is stored."
       : err.code === "write_failed" ? " You can read the radio again to see its current contents and retry."
       : err.code === "radio_mismatch" ? " Load a configuration for this radio, or use a channel layout to convert channels." : "";
-    showBanner("error", title, err.message + hint);
-    toast(title + ".", "error");
+    showBanner(err.code === "cancelled" ? "warn" : "error", title, err.message + hint);
+    toast(title + ".", err.code === "cancelled" ? "warn" : "error");
     if (err.code === "verify_unreachable") {
       // The radio may contain the new data; force a fresh read before any further write.
       APP.lastError = err.message;
@@ -2243,7 +2257,7 @@ function cacheDom() {
     "fmLocalBtn", "fmLocalBtnLabel", "fmQ105Btn", "fmClearBtn", "fmLookupInfo", "fmNoteTitle", "fmNoteText",
     "fmSettingsLinks", "fmBody", "fmFooterText",
     "coverageEmptyState", "coverageWorkspace", "coverageSubtitle", "coverageStats",
-    "busyOverlay", "busyTitle", "busyText", "modalBackdrop", "modalTitle", "modalBody", "modalActions",
+    "busyOverlay", "busyTitle", "busyText", "busyCancelBtn", "modalBackdrop", "modalTitle", "modalBody", "modalActions",
     "modalClose", "toastStack", "toneList",
   ].forEach((id) => { dom[id] = document.getElementById(id); });
 }
@@ -2269,6 +2283,15 @@ function bindEvents() {
 
   // Tabs
   $$(".tab").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+
+  if (dom.busyCancelBtn) {
+    dom.busyCancelBtn.addEventListener("click", async () => {
+      if (!APP.busy && !APP.detecting) return;
+      dom.busyCancelBtn.disabled = true;
+      dom.busyCancelBtn.textContent = "Cancelling…";
+      try { await api("/api/cancel", { method: "POST", body: "{}" }); } catch (_e) { /* ignore */ }
+    });
+  }
 
   // Header actions
   dom.readBtn.addEventListener("click", () => readRadio({ auto: false }));

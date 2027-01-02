@@ -34,7 +34,7 @@ On Linux desktops, `./tools/install_desktop_shortcut.sh` creates a desktop short
 
 The Android app shows the same web interface in a WebView and runs the Flask server on the tablet at `127.0.0.1` (loopback only). It includes the built-in TD-H3 driver, a bundled copy of the CHIRP core and the AnyTone AT-778UV / AT-778UVII / AT-779UV drivers (`vendor/chirp`), and a native USB-host bridge for the CH340/CH341 programming cable. Other CHIRP-backed models are not bundled on Android, so they are hidden there.
 
-A release-signed build is at `dist/radio-active-0.2.5.apk`. To build from source you need JDK 17 or newer, Android SDK platform 34 with build-tools 34, and Python 3.12.
+A release-signed build is at `dist/radio-active-0.2.6.apk`. To build from source you need JDK 17 or newer, Android SDK platform 34 with build-tools 34, and Python 3.12.
 
 Debug build (uses the debug key):
 
@@ -55,7 +55,7 @@ The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk` 
 Install it on a tablet with USB debugging enabled:
 
 ```bash
-adb install -r dist/radio-active-0.2.5.apk
+adb install -r dist/radio-active-0.2.6.apk
 ```
 
 Or copy the APK to the tablet and open it to sideload.
@@ -315,6 +315,7 @@ Protocol and memory layout were implemented with reference to CHIRP's TD-H3 driv
 - Version 0.2.3: the Android APK bundles the CHIRP `Retevis_RT98` driver for the Anytone AT-779UV, and `models/anytone-at-779uv.json` now uses it (AT-779U/V/W). The bundled catalog loads the model as ready, and a synthetic image channel round-trip passed (199 slots, 6-character names, FM/NFM, Low/Mid/High power). Not yet tested on a physical AT-779UV.
 - Version 0.2.4: on Android the bundled CHIRP drivers now load by module name. Compiled APK files are zipped, so the old file search found no driver files and the app hid all CHIRP models, including the Anytone AT-778UV, AT-778UVII and AT-779UV. Checked with a simulated bundled load; not yet verified on a physical device.
 - Version 0.2.5: Android now ships the bundled CHIRP files as plain assets and copies them to the app files folder before start. The Python code inside the APK zip cannot see files through `os.path`, so the bundled package failed to import and every CHIRP model stayed hidden. Checked with a simulated bundled copy on disk; not yet verified on a physical device.
+- Version 0.2.6: Updated the bundled CHIRP AnyTone 778UV driver to the current CHIRP version with serial model detection and fast read errors. Radio-Active now always sends END to leave programming mode when a read, write or detection stops. Added a Cancel button to the busy screen. Not yet tested on a physical AT-778UVII.
 - Version 0.2.2 (Linux): CHIRP downloads now run the driver's `detect_from_serial()` step before `sync_in()`. This fixes the Anytone AT-778UV and AT-778UVII selections that never sent the programming-mode command, and the serial port now uses the driver's RTS/DTR/flow-control settings. Checked with a PTY emulator and a test driver; not yet verified on a physical AT-778UV or AT-778UVII.
 - The serial protocol was also tested against a PTY TD-H3 emulator.
 - Auto-update was tested with a copy of the app at an older version: startup found the newer GitHub release, downloaded it, verified its version and Python files, and replaced the app files.

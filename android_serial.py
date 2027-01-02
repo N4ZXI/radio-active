@@ -11,8 +11,31 @@ from __future__ import annotations
 
 import base64
 import os
+import threading
 
 ANDROID_PORT = "android-usb"
+_CANCEL = threading.Event()
+
+
+def begin_operation() -> None:
+    _CANCEL.clear()
+
+
+def end_operation() -> None:
+    _CANCEL.clear()
+
+
+def cancel_operation() -> None:
+    _CANCEL.set()
+
+
+def is_cancelled() -> bool:
+    return _CANCEL.is_set()
+
+
+def _check_cancel() -> None:
+    if _CANCEL.is_set():
+        raise AndroidSerialError("Cancelled.")
 
 
 class AndroidSerialError(Exception):
@@ -80,6 +103,7 @@ class AndroidSerial:
     def inWaiting(self) -> int:
         """Return the number of bytes waiting to be read (pyserial API)."""
         self._ensure_open()
+        _check_cancel()
         if self._pending:
             return len(self._pending)
         try:
@@ -92,6 +116,7 @@ class AndroidSerial:
 
     def read(self, size: int = 1) -> bytes:
         self._ensure_open()
+        _check_cancel()
         if size <= 0:
             return b""
         if self._pending:
@@ -109,6 +134,7 @@ class AndroidSerial:
 
     def write(self, data) -> int:
         self._ensure_open()
+        _check_cancel()
         data = bytes(data)
         if not data:
             return 0

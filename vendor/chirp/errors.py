@@ -34,6 +34,11 @@ class RadioError(Exception):
     pass
 
 
+class RadioNoResponse(RadioError):
+    """The radio did not answer the command"""
+    pass
+
+
 class UnsupportedToneError(Exception):
     """The radio does not support the specified tone value"""
     pass

@@ -28,7 +28,7 @@ import layout
 import models
 import stations
 
-APP_VERSION = "0.2.5"
+APP_VERSION = "0.2.6"
 ROOT = pathlib.Path(os.environ.get("RADIO_ACTIVE_ROOT") or pathlib.Path(__file__).resolve().parent)
 BACKUP_DIR = pathlib.Path(os.environ.get("RADIO_ACTIVE_BACKUP_DIR") or (ROOT / "backups"))
 STATIC_DIR = pathlib.Path(os.environ.get("RADIO_ACTIVE_STATIC_DIR") or (ROOT / "static"))
@@ -367,11 +367,18 @@ class RadioManager:
                     attempts.append({"port": port, "result": str(exc)})
 
             for entry in chirp_entries:
+                if chirp_bridge.is_cancelled():
+                    self.last_probe = {**base_probe, "attempts": attempts, "unknown": unknown, "mismatches": mismatches}
+                    raise ApiError("Detection cancelled.", status=409, code="cancelled")
                 runtime = entry["runtime"]
                 driver = runtime.get("chirp_driver") or runtime.get("key")
                 label = f"{entry.get('name', 'radio')} {entry.get('variant', '')}".strip()
                 try:
                     raw = chirp_bridge.download_port(port, driver)
+                except chirp_bridge.ChirpCancelled:
+                    attempts.append({"port": port, "result": f"{label} CHIRP driver: cancelled"})
+                    self.last_probe = {**base_probe, "attempts": attempts, "unknown": unknown, "mismatches": mismatches}
+                    raise ApiError("Detection cancelled.", status=409, code="cancelled")
                 except chirp_bridge.ChirpPermissionError as exc:
                     permission_errors.append(str(exc))
                     attempts.append({"port": port, "result": "permission denied"})
@@ -554,9 +561,10 @@ class RadioManager:
             except ApiError as exc:
                 self.detected = None
                 probe = exc.probe or self.last_probe or {}
+                message = "Detection cancelled. The radio was told to leave programming mode." if exc.code == "cancelled" else exc.message
                 return {
                     "demo": False, "checked": True, "detected": False, "code": exc.code,
-                    "message": exc.message, "ports": port_summaries(), "candidates": candidate_ports(),
+                    "message": message, "ports": port_summaries(), "candidates": candidate_ports(),
                     "attempts": probe.get("attempts", []),
                     "unknown": probe.get("unknown", []),
                     "mismatches": probe.get("mismatches", []),
@@ -632,6 +640,8 @@ class RadioManager:
             if raw is None:
                 try:
                     raw = chirp_bridge.download_port(port, driver)
+                except chirp_bridge.ChirpCancelled as exc:
+                    raise ApiError("Read cancelled. The radio was told to leave programming mode.", 409, "cancelled") from exc
                 except chirp_bridge.ChirpPermissionError as exc:
                     raise ApiError(str(exc) + " Then click Retry. If the radio is on another port, check the cable.", 403, "permission") from exc
                 except Exception as exc:
@@ -688,6 +698,11 @@ class RadioManager:
         return state
 
     # -- public operations -------------------------------------------------
+    def cancel(self) -> dict:
+        """Ask the current radio operation to stop."""
+        chirp_bridge.cancel_operation()
+        return {"cancelled": True}
+
     def read(self) -> dict:
         with self.lock:
             if self.demo:
@@ -870,6 +885,8 @@ class RadioManager:
         if self.source == "config" or self.radio is None or self.source not in ("radio", "layout"):
             try:
                 backup_raw = chirp_bridge.download_port(target_port, driver)
+            except chirp_bridge.ChirpCancelled as exc:
+                raise ApiError("Write cancelled before any data was written.", 409, "cancelled") from exc
             except chirp_bridge.ChirpPermissionError as exc:
                 raise ApiError(str(exc), 403, "permission") from exc
             except Exception as exc:
@@ -887,6 +904,12 @@ class RadioManager:
         started = time.time()
         try:
             chirp_bridge.upload_port(target_port, driver, bytes(new_raw))
+        except chirp_bridge.ChirpCancelled as exc:
+            raise ApiError(
+                "Write cancelled. The radio may hold only part of the new data. "
+                f"Read the radio before you use it. A pre-write backup is at {backup_rel}.",
+                409, "cancelled",
+            ) from exc
         except chirp_bridge.ChirpPermissionError as exc:
             raise ApiError(str(exc), 403, "permission") from exc
         except Exception as exc:
@@ -901,6 +924,12 @@ class RadioManager:
             try:
                 readback = chirp_bridge.download_port(target_port, driver)
                 break
+            except chirp_bridge.ChirpCancelled as exc:
+                raise ApiError(
+                    "Verification cancelled after the write. "
+                    f"Read the radio to check its contents. A pre-write backup is at {backup_rel}.",
+                    409, "cancelled",
+                ) from exc
             except Exception as exc:
                 read_error = str(exc)
                 time.sleep(0.8 + attempt * 0.6)
@@ -1429,6 +1458,10 @@ def create_app(demo: bool = False) -> Flask:
     @app.get("/api/status")
     def api_status():
         return jsonify(manager.status())
+
+    @app.post("/api/cancel")
+    def api_cancel():
+        return jsonify(manager.cancel())
 
     @app.post("/api/detect")
     def api_detect():
