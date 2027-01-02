@@ -28,7 +28,7 @@ import layout
 import models
 import stations
 
-APP_VERSION = "0.2.3"
+APP_VERSION = "0.2.4"
 ROOT = pathlib.Path(os.environ.get("RADIO_ACTIVE_ROOT") or pathlib.Path(__file__).resolve().parent)
 BACKUP_DIR = pathlib.Path(os.environ.get("RADIO_ACTIVE_BACKUP_DIR") or (ROOT / "backups"))
 STATIC_DIR = pathlib.Path(os.environ.get("RADIO_ACTIVE_STATIC_DIR") or (ROOT / "static"))

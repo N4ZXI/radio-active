@@ -90,10 +90,23 @@ def _load() -> None:
         _CHIRP_FILE = os.path.abspath(_chirp.__file__)
     except Exception:
         _CHIRP_FILE = ""
+    bundled = bool(_CHIRP_FILE) and _CHIRP_FILE.startswith(
+        os.path.abspath(BUNDLED_CHIRP_PATH) + os.sep)
     try:
         directory.import_drivers()
     except Exception as exc:  # pragma: no cover - depends on driver files
         raise ChirpNotAvailable(f"CHIRP drivers could not be loaded ({exc}).") from exc
+    if bundled:
+        # In the Android APK the Python files are compiled and zipped, so the
+        # glob inside import_drivers() cannot see them.  Import the bundled
+        # drivers by module name so they register on every platform.
+        for module in ("anytone778uv", "retevis_rt98"):
+            try:
+                __import__(f"chirp.drivers.{module}")
+            except Exception as exc:  # pragma: no cover - depends on bundled files
+                raise ChirpNotAvailable(
+                    f"Bundled CHIRP driver {module!r} could not be loaded ({exc})."
+                ) from exc
     _CONST = {
         "common": chirp_common,
         "errors": errors,
